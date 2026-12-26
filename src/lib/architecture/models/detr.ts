@@ -13,6 +13,8 @@ export const DETR_GRAPH = {
   nodes: [
     {
       id: "image",
+      alias: "输入图像",
+      purpose: "把一批不同大小的图片放在一起处理，同时告诉模型哪些区域只是补齐的空白。",
       title: "Input Image",
       subtitle: "RGB image",
       kind: "input",
@@ -28,6 +30,8 @@ export const DETR_GRAPH = {
     },
     {
       id: "backbone",
+      alias: "骨干网络",
+      purpose: "从像素中提取轮廓、纹理和物体线索，后面只需分析更小的特征图。",
       title: "ResNet-50 Backbone",
       subtitle: "Stem + [3, 4, 6, 3] stages",
       kind: "backbone",
@@ -51,6 +55,8 @@ export const DETR_GRAPH = {
     },
     {
       id: "projection",
+      alias: "通道投影",
+      purpose: "减少每个位置的数字数量，让图像特征能交给编码器处理。",
       explore: "conv2d",
       preset: "pointwise",
       title: "1×1 Conv Projection",
@@ -69,6 +75,8 @@ export const DETR_GRAPH = {
     },
     {
       id: "flatten",
+      alias: "展平转置",
+      purpose: "给每个网格位置排一个序号，方便比较任意两个位置。",
       title: "Flatten + Transpose",
       subtitle: "Feature map → token sequence",
       kind: "operator",
@@ -85,6 +93,8 @@ export const DETR_GRAPH = {
     },
     {
       id: "pos",
+      alias: "位置编码",
+      purpose: "展平之后，模型仍需知道哪些特征来自左上角，哪些来自右下角。",
       title: "2D Sine Position",
       subtitle: "Spatial positional information",
       kind: "position",
@@ -101,6 +111,8 @@ export const DETR_GRAPH = {
     },
     {
       id: "encoder",
+      alias: "编码器",
+      purpose: "让每个位置参考整张图的线索，例如结合车轮和车窗判断这是一辆车。",
       explore: "encoder",
       title: "Transformer Encoder",
       subtitle: "Encoder Layer × 6",
@@ -129,6 +141,8 @@ export const DETR_GRAPH = {
     },
     {
       id: "memory",
+      alias: "编码器记忆",
+      purpose: "保存包含上下文的图像信息，让解码器可以反复查找。",
       title: "Encoder Memory",
       subtitle: "Encoded image tokens",
       kind: "output",
@@ -140,11 +154,15 @@ export const DETR_GRAPH = {
     },
     {
       id: "queries",
+      alias: "目标查询",
+      purpose:
+        "DETR 用 100 个目标查询分别尝试找出一个物体。每个查询也可以预测「没有目标」，所以 100 并不代表图中有 100 个物体。",
       title: "Object Queries",
       subtitle: "100 × 256 learnable parameters",
       kind: "embedding",
       section: "forward",
-      summary: "100 个可学习的 Query positional embeddings，提供 Decoder 的实例槽位身份。",
+      summary:
+        "每个查询有一个训练得到的 256 维向量。解码器用它区分不同查询，再从图像特征中提取各自需要的信息。",
       inputs: [{ name: "embedding weights", shape: [100, 256] }],
       outputs: [{ name: "query_pos", shape: ["B", 100, 256] }],
       parameters: [
@@ -160,6 +178,8 @@ export const DETR_GRAPH = {
     },
     {
       id: "target",
+      alias: "解码器初始内容",
+      purpose: "每个查询从空白内容出发，逐层写入从图像中找到的信息。区分查询的是各自的可学习标识。",
       title: "Initial Decoder Target",
       subtitle: "Zero-initialized content",
       kind: "operator",
@@ -175,6 +195,8 @@ export const DETR_GRAPH = {
     },
     {
       id: "decoder",
+      alias: "解码器",
+      purpose: "让查询彼此交换信息，再回到图像中寻找证据，逐步确定物体在哪里、是什么。",
       title: "Transformer Decoder",
       subtitle: "Decoder Layer × 6",
       kind: "transformer",
@@ -203,6 +225,8 @@ export const DETR_GRAPH = {
     },
     {
       id: "decoder-out",
+      alias: "解码层输出",
+      purpose: "保留不同阶段的判断，训练时可以让较早的层也得到反馈。",
       title: "Decoder Layer Outputs",
       subtitle: "Final + auxiliary states",
       kind: "output",
@@ -221,6 +245,8 @@ export const DETR_GRAPH = {
     },
     {
       id: "class",
+      alias: "分类头",
+      purpose: "判断每个候选对应哪类物体，或它是否应该被忽略。",
       title: "Classification Head",
       subtitle: "Linear: 256 → C+1",
       kind: "head",
@@ -237,6 +263,8 @@ export const DETR_GRAPH = {
     },
     {
       id: "box",
+      alias: "边界框回归头",
+      purpose: "将候选的特征转换为物体中心点和宽高，便于在图上画框。",
       title: "Box MLP Head",
       subtitle: "256 → 256 → 256 → 4",
       kind: "head",
@@ -256,6 +284,8 @@ export const DETR_GRAPH = {
     },
     {
       id: "post",
+      alias: "后处理",
+      purpose: "把模型给出的分数和相对位置变成能在原图上显示的置信度与边界框。",
       explore: "softmax",
       title: "Post-processing",
       subtitle: "Softmax + box rescaling",
@@ -281,6 +311,8 @@ export const DETR_GRAPH = {
     },
     {
       id: "output",
+      alias: "检测结果",
+      purpose: "把每个物体的类别、可信程度和位置放在一起，方便绘制和筛选。",
       title: "Detection Set",
       subtitle: "Class + score + bounding box",
       kind: "output",
@@ -300,6 +332,8 @@ export const DETR_GRAPH = {
     },
     {
       id: "pred",
+      alias: "预测集合",
+      purpose: "训练时把候选答案集中起来，准备与人工标注逐个配对。",
       title: "Predicted Set",
       subtitle: "100 sets of logits + boxes",
       kind: "training",
@@ -311,6 +345,8 @@ export const DETR_GRAPH = {
     },
     {
       id: "gt",
+      alias: "真实标注",
+      purpose: "提供图中实际有哪些物体和它们的位置，作为训练时的标准答案。",
       title: "Ground Truth Set",
       subtitle: "Labels + normalized boxes",
       kind: "training",
@@ -322,6 +358,8 @@ export const DETR_GRAPH = {
     },
     {
       id: "cost",
+      alias: "匹配代价",
+      purpose: "量化每一对预测与标注有多不相符，方便比较不同的配对方案。",
       title: "Matching Cost Matrix",
       subtitle: "Class + L1 + GIoU",
       kind: "training",
@@ -340,6 +378,8 @@ export const DETR_GRAPH = {
     },
     {
       id: "hungarian",
+      alias: "匈牙利匹配",
+      purpose: "为每个标注选一个预测，使所有配对的总代价尽可能小，避免多个预测争抢同一标注。",
       title: "Hungarian Matcher",
       subtitle: "One-to-one assignment",
       kind: "training",
@@ -359,6 +399,8 @@ export const DETR_GRAPH = {
     },
     {
       id: "criterion",
+      alias: "集合损失",
+      purpose: "分别衡量类别判断和位置预测的错误，让模型知道哪些地方需要改进。",
       title: "Set Criterion",
       subtitle: "CE + Box L1 + GIoU",
       kind: "training",
@@ -380,6 +422,8 @@ export const DETR_GRAPH = {
     },
     {
       id: "loss",
+      alias: "总损失",
+      purpose: "将各层的误差合并成训练目标，用来调整网络权重。",
       title: "Total Training Loss",
       subtitle: "Final + auxiliary losses",
       kind: "loss",

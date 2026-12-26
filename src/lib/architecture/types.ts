@@ -53,6 +53,8 @@ export type ArchitectureNode = {
   subtitle?: string;
   kind: ArchitectureNodeKind;
   section: "forward" | "training";
+  alias?: string;
+  purpose?: string;
   summary: string;
   inputs?: Array<{ name: string; shape: TensorShape }>;
   outputs?: Array<{ name: string; shape: TensorShape }>;

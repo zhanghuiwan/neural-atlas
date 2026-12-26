@@ -1,7 +1,7 @@
 "use client";
 
 import {
-  ArrowUpRight,
+  ArrowRight,
   Bookmark,
   Box,
   Boxes,
@@ -14,7 +14,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
-import { catalog, kinds, matches, type Kind } from "../../lib/catalog";
+import { catalog, kinds, matches, matchingNodes, type NodeHit, type Kind } from "../../lib/catalog";
 import { basePath } from "../../lib/site";
 import { useBookmarks } from "./useBookmarks";
 import styles from "../../app/home.module.css";
@@ -23,7 +23,13 @@ const icons = { models: Boxes, modules: Box, operators: CircleDot };
 const filters = { all: "全部", ...kinds };
 type Filter = keyof typeof filters;
 
-export default function Catalog({ savedOnly = false }: { savedOnly?: boolean }) {
+export default function Catalog({
+  savedOnly = false,
+  index,
+}: {
+  savedOnly?: boolean;
+  index: Record<string, NodeHit[]>;
+}) {
   const [filter, setFilter] = useState<Filter>("all");
   const [query, setQuery] = useState("");
   const [list, setList] = useState(false);
@@ -76,7 +82,10 @@ export default function Catalog({ savedOnly = false }: { savedOnly?: boolean }) 
     window.history.replaceState(null, "", url);
   }
   const entries = savedOnly ? catalog.filter((item) => saved.has(item.slug)) : catalog;
-  const results = entries.filter((entry) => matches(entry, query));
+  const hits = Object.fromEntries(
+    entries.map((entry) => [entry.slug, matchingNodes(entry, index[entry.slug], query)]),
+  );
+  const results = entries.filter((entry) => matches(entry, query) || hits[entry.slug].length);
   const visible = results.filter((item) => filter === "all" || item.kind === filter);
   const noSaves = !entries.length && savedOnly;
 
@@ -114,7 +123,7 @@ export default function Catalog({ savedOnly = false }: { savedOnly?: boolean }) 
               ref={input}
               type="text"
               aria-label="搜索图谱"
-              placeholder="搜索网络、模块、算子…"
+              placeholder="搜索图谱或节点…"
               value={query}
               onChange={(event) => update(filter, event.target.value, list)}
               onKeyDown={(event) => {
@@ -163,6 +172,7 @@ export default function Catalog({ savedOnly = false }: { savedOnly?: boolean }) 
         {visible.map((entry) => {
           const Icon = icons[entry.kind];
           const active = saved.has(entry.slug);
+          const found = hits[entry.slug];
           return (
             <article
               className={styles.card}
@@ -180,11 +190,27 @@ export default function Catalog({ savedOnly = false }: { savedOnly?: boolean }) 
                   </span>
                   <h2>
                     {entry.name}
-                    <ArrowUpRight size={19} />
+                    <ArrowRight size={19} />
                   </h2>
                   <p>{entry.description}</p>
                 </div>
               </Link>
+              {found.length > 0 && (
+                <div className={styles.hits}>
+                  <strong>匹配节点 · {found.length}</strong>
+                  {found.slice(0, 3).map((hit) => (
+                    <Hit key={hit.href} hit={hit} />
+                  ))}
+                  {found.length > 3 && (
+                    <details key={query}>
+                      <summary>其他 {found.length - 3} 个节点</summary>
+                      {found.slice(3).map((hit) => (
+                        <Hit key={hit.href} hit={hit} />
+                      ))}
+                    </details>
+                  )}
+                </div>
+              )}
               <button
                 className={styles.save}
                 type="button"
@@ -211,5 +237,18 @@ export default function Catalog({ savedOnly = false }: { savedOnly?: boolean }) 
         </div>
       )}
     </main>
+  );
+}
+
+function Hit({ hit }: { hit: NodeHit }) {
+  return (
+    <Link href={hit.href} prefetch={false}>
+      <span>
+        {hit.title}
+        {hit.alias && <small> · {hit.alias}</small>}
+        {hit.training && <small> · 训练</small>}
+      </span>
+      <ArrowRight size={15} />
+    </Link>
   );
 }

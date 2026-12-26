@@ -2,7 +2,8 @@
 
 import { ArrowRight, ArrowUpRight, X } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
+import SheetHandle from "./SheetHandle";
 import { getEntry } from "../../lib/catalog";
 import type { ArchitectureNode } from "../../lib/architecture/types";
 import styles from "./ArchitectureInspector.module.css";
@@ -43,9 +44,11 @@ function Rows({ title, items }: { title: string; items?: Item[] }) {
   );
 }
 
-type Props = { node: ArchitectureNode; left: boolean; onClose: () => void };
+type Props = { node: ArchitectureNode; onClose: () => void };
 
-export default function ArchitectureInspector({ node, left, onClose }: Props) {
+export default function ArchitectureInspector({ node, onClose }: Props) {
+  const [height, setHeight] = useState(50);
+
   const closeButton = useRef<HTMLButtonElement>(null);
   const target = node.explore ? getEntry(node.explore) : undefined;
 
@@ -59,8 +62,13 @@ export default function ArchitectureInspector({ node, left, onClose }: Props) {
   }, [onClose]);
 
   return (
-    <aside className={styles.inspector} data-left={left} aria-label={`${node.title} 节点详情`}>
+    <aside
+      className={styles.inspector}
+      style={{ "--sheet-height": height + "%" } as React.CSSProperties}
+      aria-label={`${node.title} 节点详情`}
+    >
       <header>
+        <SheetHandle height={height} setHeight={setHeight} className={styles.handle} />
         <div>
           <span>{labels[node.kind]}</span>
           <h2>{node.title}</h2>
@@ -77,6 +85,7 @@ export default function ArchitectureInspector({ node, left, onClose }: Props) {
         </button>
       </header>
       <div className={styles.body}>
+        {node.subtitle && <p className={styles.subtitle}>{node.subtitle}</p>}
         {target && (
           <Link
             className={styles.explore}
@@ -86,7 +95,16 @@ export default function ArchitectureInspector({ node, left, onClose }: Props) {
             <ArrowRight size={17} />
           </Link>
         )}
-        <p>{node.summary}</p>
+        {node.purpose && (
+          <section>
+            <h3>{node.alias || "作用"} · 为什么需要这一步</h3>
+            <p>{node.purpose}</p>
+          </section>
+        )}
+        <section>
+          <h3>如何计算</h3>
+          <p>{node.summary}</p>
+        </section>
         {node.repeat && <p className={styles.repeat}>{node.repeat}</p>}
         <Rows title="输入张量" items={node.inputs} />
         <Rows title="输出张量" items={node.outputs} />

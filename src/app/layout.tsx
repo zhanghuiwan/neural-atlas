@@ -16,7 +16,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body>
         <ModelNav />
         {children}
-        <Script src={`${basePath}/shared/architecture-viewport.js?v=1.0.0`} strategy="beforeInteractive" />
+        <Script src={`${basePath}/shared/architecture-viewport.js?v=1.1.0`} strategy="beforeInteractive" />
       </body>
     </html>
   );

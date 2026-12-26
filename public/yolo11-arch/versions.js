@@ -213,8 +213,10 @@
       button: { zh: "版本对比", en: "Version compare" },
       openAria: { zh: "打开版本对比：v5 → v8 → v11 → v26 演进表", en: "Open version comparison: v5 → v8 → v11 → v26 evolution table" },
       closeAria: { zh: "关闭版本对比", en: "Close version comparison" },
-      title: { zh: "版本对比 · YOLOv5 → v8 → v11 → v26", en: "Version Comparison · YOLOv5 → v8 → v11 → v26" },
-      description: { zh: "四版本架构演进时间线与关键差异矩阵，数据均来自 Ultralytics 官方源码 YAML。", en: "Architecture timeline and key difference matrix for four versions, based on official Ultralytics YAML files." },
+      title: { zh: "YOLO 版本对比", en: "YOLO version comparison" },
+      selection: { zh: "当前选择 {model}（{scale} 规模）", en: "Selected {model} (scale {scale})" },
+      description: { zh: "参数量与 GFLOPs 统一对比 n 规模，不随选择变化。", en: "Parameters and GFLOPs always compare n variants, regardless of selection." },
+      scrollHint: { zh: "左右滑动查看其他版本", en: "Scroll sideways for more versions" },
       timeline: { zh: "演进时间线", en: "Evolution timeline" },
       matrix: { zh: "关键差异矩阵", en: "Key difference matrix" },
       takeaways: { zh: "关键洞察", en: "Key takeaways" },
@@ -376,6 +378,7 @@
     "需要": "Required",
     "不需要 (one2one)": "Not required (one2one)",
     "1024 (全部)": "1024 (all)",
+    "legacy=True (纯 Conv)": "legacy=True (Conv only)",
     "无 (v5u 已移除)": "None (removed in v5u)",
   };
 

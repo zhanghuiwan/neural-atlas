@@ -61,6 +61,7 @@
         (!this.hasFit || this.wasUnavailable || (resized && this.fitted));
       this.wasUnavailable = false;
       if (shouldFit) this.fit();
+      else if (resized && this.focusedBox) this.focusBox(...this.focusedBox);
       else this.apply();
     }
 
@@ -72,8 +73,10 @@
       return this.options.getCanvasSize?.() || { width: 1, height: 1 };
     }
 
-    commit(next, notifyZoom = true) {
-      this.fitted = false;
+    commit(next, notifyZoom = true, fitted = false) {
+      this.focusedBox = null;
+      if (this.fitted !== fitted) this.options.onFitChange?.(fitted);
+      this.fitted = fitted;
       const previous = this.readView();
       const view = {
         zoom: clamp(Number(next.zoom ?? previous.zoom), this.minZoom, this.maxZoom),
@@ -125,6 +128,20 @@
       return this.commit({ panX: view.panX + dx, panY: view.panY + dy }, false);
     }
 
+    focusBox(box, preferredZoom = 1) {
+      const { clientWidth: width, clientHeight: height } = this.viewport;
+      if (!width || !height || this.destroyed) return this.readView();
+      const zoom = clamp(Math.min(preferredZoom, (width - 28) / box.width, (height - 28) / box.height),
+        this.minZoom, this.maxZoom);
+      const result = this.commit({
+        zoom,
+        panX: width / 2 - (box.x + box.width / 2) * zoom,
+        panY: height / 2 - (box.y + box.height / 2) * zoom,
+      });
+      this.focusedBox = [box, preferredZoom];
+      return result;
+    }
+
     fit(padding = 32, maxZoom = 1.2) {
       const size = this.readSize();
       const viewportWidth = this.viewport.clientWidth;
@@ -142,8 +159,7 @@
         zoom,
         panX: Math.max(0, (viewportWidth - size.width * zoom) / 2),
         panY: Math.max(0, (viewportHeight - size.height * zoom) / 2),
-      });
-      this.fitted = true;
+      }, true, true);
       return result;
     }
 

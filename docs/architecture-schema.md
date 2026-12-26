@@ -37,7 +37,7 @@ export const example = createModuleGraph({
 
 在 `src/lib/architecture/models/` 实现 ArchitectureGraph 并注册。可参考 detr.ts。结构定义见 `src/lib/architecture/types.ts`。
 
-- nodes 记录 id、kind、section、summary、details、输入输出张量和参数。sourceUrl 尽量精确到实现或配置行。确定模型变体和输入尺寸后再写形状。
+- nodes 中 alias 写节点的中文名称或别名，purpose 用一句话讲清用途，summary 解释运算。标题、别名、副标题等由 src/lib/nodeIndex.ts 自动索引，用于搜索与定位。另需记录 id、kind、section、details、输入输出张量和参数。sourceUrl 尽量精确到实现或配置行。确定模型变体和输入尺寸后再写形状。
 - edges 默认从右侧连到左侧。可设置 fromSide / toSide 选择端口，用 path 数组提供折点避让。layout 与节点语义分离，允许不同视图的互斥节点复用位置。
 - views 分别列出推理和训练的 nodeIds、edgeIds 和画布尺寸。showModeSwitch 控制切换。训练专属节点设为 training。推理视图内不能出现这些节点。
 - 全站默认主题在 theme.ts。用 graph.theme 或 node.visual 覆盖，不在共用渲染组件中判断网络名。

@@ -1,11 +1,10 @@
 .inspector {
-  position: absolute;
-  top: 12px;
-  right: 12px;
-  bottom: 12px;
+  flex: 0 0 48%;
+  max-width: min(420px, 48%);
+  min-height: 0;
+  margin: 12px;
   overflow-y: auto;
   overscroll-behavior: contain;
-  width: min(420px, 48%);
   border: 1px solid #dde3ef;
   border-radius: 12px;
   background: #fff;
@@ -16,10 +15,6 @@
   font-size: 14px;
   line-height: 1.65;
   overflow-wrap: anywhere;
-}
-.inspector[data-left="true"] {
-  left: 12px;
-  right: auto;
 }
 .inspector header {
   position: sticky;
@@ -129,16 +124,54 @@
   margin: 0;
   color: #254ed8;
 }
+.subtitle,
+.inspector .handle {
+  display: none;
+}
 @media (max-width: 700px) {
-  .inspector,
-  .inspector[data-left="true"] {
-    position: fixed;
-    inset: auto 0 0;
-    z-index: 40;
+  .inspector {
+    flex-basis: var(--sheet-height);
+    max-width: 100%;
+    margin: 0;
+    border-radius: 14px 14px 0 0;
+    box-shadow: 0 -4px 16px #0c234d0d;
+  }
+  .inspector header {
+    padding: 24px 14px 10px;
+    align-items: center;
+  }
+  .inspector header span,
+  .inspector header p {
+    display: none;
+  }
+  .inspector header h2 {
+    font-size: 16px;
+    margin: 0;
+  }
+  .inspector .handle {
+    position: absolute;
+    inset: 0 0 auto;
     width: 100%;
-    max-height: 68dvh;
-    padding-bottom: env(safe-area-inset-bottom);
-    border-radius: 16px 16px 0 0;
-    box-shadow: 0 -10px 36px #0c234d20;
+    height: 24px;
+    display: grid;
+    touch-action: none;
+    background: transparent;
+    cursor: ns-resize;
+  }
+  .handle::before {
+    content: "";
+    width: 44px;
+    height: 4px;
+    border-radius: 4px;
+    background: #a3afc3;
+  }
+  .subtitle {
+    display: block;
+    color: #606979;
+    font-size: 13px;
+  }
+  .body {
+    padding: 12px 14px;
+    gap: 12px;
   }
 }

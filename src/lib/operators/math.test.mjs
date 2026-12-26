@@ -105,3 +105,40 @@ test("MaxPool2d skips partial windows and preserves shape with SPPF parameters",
   assert.equal(sppf.cols, 3);
   assert.ok(sppf.cells.every((cell) => cell.result === 6));
 });
+
+test("Window geometry follows each axis and accounts for the incomplete final stride", () => {
+  const input = Array.from({ length: 4 }, () => [1, 2, 3, 4, 5]);
+  const { horizontal, vertical, rows, cols, cells } = maxPool2d(input, 3, 2, 1);
+  assert.deepEqual(horizontal, { length: 5, paddedLength: 7, travel: 4, moves: 2, remainder: 0, output: 3 });
+  assert.deepEqual(vertical, { length: 4, paddedLength: 6, travel: 3, moves: 1, remainder: 1, output: 2 });
+  assert.equal(rows * cols, cells.length);
+  assert.equal(cells.at(-1).result, 5);
+});
+
+test("A window covering the whole input produces exactly one cell", () => {
+  const { vertical, cells } = maxPool2d(
+    [
+      [1, 2],
+      [3, 4],
+    ],
+    2,
+  );
+  assert.equal(vertical.moves, 0);
+  assert.equal(cells.length, 1);
+  assert.equal(cells[0].result, 4);
+});
+
+test("A padded pointwise kernel can produce output larger than its input", () => {
+  const { cols, cells } = conv2d([[2]], [[3]], 1, 1);
+  assert.equal(cols, 3);
+  assert.deepEqual(
+    cells.map(({ result }) => result),
+    [0, 0, 0, 0, 6, 0, 0, 0, 0],
+  );
+});
+
+test("Reject impossible window geometry before constructing the grid", () => {
+  assert.throws(() => maxPool2d([[1]], 3), RangeError);
+  assert.throws(() => conv2d([[1]], [[1]], 0), RangeError);
+  assert.throws(() => maxPool2d([[1]], 1, 1, -1), RangeError);
+});

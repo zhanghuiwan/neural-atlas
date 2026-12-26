@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import SheetHandle from "../architecture/SheetHandle";
 import Script from "next/script";
 import { ArrowLeftRight, BookOpen, RotateCcw } from "lucide-react";
 import { basePath } from "../../lib/site";
@@ -11,6 +12,7 @@ import "./diagram.css";
 import "./viewer.css";
 
 export default function YoloViewer({ links }: { links: Record<string, string> }) {
+  const [sheet, setSheet] = useState(50);
   const [versionsReady, setVersionsReady] = useState(false);
   const [failed, setFailed] = useState(false);
 
@@ -163,8 +165,15 @@ export default function YoloViewer({ links }: { links: Record<string, string> })
           </div>
         </div>
 
-        <aside className="detail-panel" aria-live="polite" aria-hidden="true" inert={true}>
+        <aside
+          className="detail-panel"
+          style={{ "--layer-height": sheet + "dvh" } as React.CSSProperties}
+          aria-live="polite"
+          aria-hidden="true"
+          inert={true}
+        >
           <div className="detail-head">
+            <SheetHandle height={sheet} setHeight={setSheet} fixed className="layer-handle" />
             <div className="detail-title-area">
               <p className="panel-kicker" id="detailSection" data-i18n="detail.kicker">
                 模块详情
@@ -212,6 +221,7 @@ export default function YoloViewer({ links }: { links: Record<string, string> })
         inert={true}
         role="dialog"
         aria-labelledby="compareTitle"
+        aria-describedby="compareSelection compareScope"
       >
         <div className="reference-modal-card">
           <div className="reference-modal-head">
@@ -219,9 +229,17 @@ export default function YoloViewer({ links }: { links: Record<string, string> })
               <h2 id="compareTitle" data-i18n="compare.title">
                 版本对比
               </h2>
-              <p data-i18n="compare.description">YOLO 多版本架构演进。</p>
+              <p className="compare-context">
+                <span id="compareSelection" />
+                <strong id="compareScope" data-i18n="compare.description" />
+              </p>
             </div>
-            <button className="reference-close" type="button" aria-label="关闭">
+            <button
+              className="reference-close"
+              type="button"
+              aria-label="关闭"
+              data-i18n-aria="compare.closeAria"
+            >
               ×
             </button>
           </div>
@@ -231,14 +249,14 @@ export default function YoloViewer({ links }: { links: Record<string, string> })
 
       <Script
         id="yolo-versions"
-        src={basePath + "/yolo11-arch/versions.js?v=1.0.0"}
+        src={basePath + "/yolo11-arch/versions.js?v=1.1.0"}
         onReady={() => setVersionsReady(true)}
         onError={() => setFailed(true)}
       />
       {versionsReady && (
         <Script
           id="yolo-app"
-          src={basePath + "/yolo11-arch/app.js?v=1.0.0"}
+          src={basePath + "/yolo11-arch/app.js?v=1.1.0-2"}
           onReady={mount}
           onError={() => setFailed(true)}
         />

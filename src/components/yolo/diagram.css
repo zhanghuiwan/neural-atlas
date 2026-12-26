@@ -215,11 +215,48 @@
 @media (max-width: 760px) {
   .detail-panel,
   .detail-panel.is-left {
-    top: 10px;
+    top: auto;
     right: 12px;
     left: 12px;
-    bottom: 10px;
+    bottom: max(10px, env(safe-area-inset-bottom));
     width: calc(100vw - 24px);
-    max-height: none;
+    max-height: var(--layer-height, 50dvh);
+    overscroll-behavior: contain;
+  }
+}
+
+.layer-handle {
+  display: none;
+}
+@media (max-width: 760px) {
+  .yolo .diagram-scroll {
+    scroll-margin-top: 70px;
+  }
+  .yolo .detail-head {
+    padding-top: 24px;
+  }
+  .yolo .layer-handle {
+    display: grid;
+    place-items: center;
+    position: absolute;
+    inset: 0 0 auto;
+    width: 100%;
+    height: 24px;
+    touch-action: none;
+    cursor: ns-resize;
+    background: transparent;
+    border: 0;
+  }
+  .layer-handle::before {
+    content: "";
+    width: 44px;
+    height: 4px;
+    border-radius: 4px;
+    background: #a3afc3;
+  }
+}
+@media (max-width: 760px) {
+  .yolo .workspace:has(.detail-panel.is-open) {
+    padding-bottom: 28dvh;
   }
 }

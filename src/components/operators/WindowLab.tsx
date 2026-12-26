@@ -26,7 +26,7 @@ export default function WindowLab({ input, presets }: Props) {
   const preset = presets[presetIndex];
   const pool = "size" in preset;
   const size = pool ? preset.size : preset.kernel.length;
-  const { padded, cells, rows, cols } = pool
+  const { padded, cells, rows, cols, horizontal, vertical } = pool
     ? maxPool2d(input, size, stride, padding)
     : conv2d(input, preset.kernel, stride, padding);
   const { row, col, values, result } = cells[step];
@@ -118,20 +118,50 @@ export default function WindowLab({ input, presets }: Props) {
         </button>
       </div>
 
+      <dl className={styles.dimensions} aria-live="polite">
+        <div>
+          <dt>原图</dt>
+          <dd>
+            {vertical.length}×{horizontal.length}
+          </dd>
+        </div>
+        <div>
+          <dt>填充后</dt>
+          <dd>
+            {vertical.paddedLength}×{horizontal.paddedLength}
+          </dd>
+        </div>
+        <div>
+          <dt>窗口 / 步长</dt>
+          <dd>
+            {size}×{size} / {stride}
+          </dd>
+        </div>
+        <div>
+          <dt>输出</dt>
+          <dd>
+            {rows}×{cols}
+          </dd>
+        </div>
+      </dl>
+
       <div className={styles.equation}>
         <div className={styles.matrix}>
           <h3>
-            输入特征图{" "}
+            {padding ? "填充后输入" : "输入特征图"}{" "}
             <span>
-              {input.length}×{input.length}
+              {vertical.paddedLength}×{horizontal.paddedLength}
             </span>
           </h3>
-          <div className={styles.grid} style={grid(padded.length)}>
+          <div className={styles.grid} style={grid(horizontal.paddedLength)}>
             {padded.map((line, y) =>
               line.map((value, x) => {
                 const active = y >= top && y < top + size && x >= left && x < left + size;
                 const border =
-                  y < padding || x < padding || y >= padding + input.length || x >= padding + input.length;
+                  y < padding ||
+                  x < padding ||
+                  y >= padding + input.length ||
+                  x >= padding + horizontal.length;
                 return (
                   <span
                     key={`${y}-${x}`}
@@ -230,7 +260,7 @@ export default function WindowLab({ input, presets }: Props) {
 
       <div className={styles.explanation}>
         <h3>
-          第 {row + 1} 行，第 {col + 1} 列 · {pool ? "取窗口最大值" : "逐项相乘后求和"}
+          输出第 {row + 1} 行，第 {col + 1} 列 · {pool ? "取窗口最大值" : "逐项相乘后求和"}
         </h3>
         <div className={styles.formula} aria-live="polite">
           {pool ? (
@@ -249,12 +279,60 @@ export default function WindowLab({ input, presets }: Props) {
           </span>
         </div>
         <p>
-          点击输出格子可定位输入窗口。
+          蓝框左上角在{padding ? "填充后" : ""}输入的第 {top + 1} 行、第 {left + 1} 列。
+          {cells.length > 1 && "点击其他输出格可移动蓝框。"}
           {pool
             ? "每个通道分别取最大值，窗口大小和步长决定覆盖范围。"
             : "示例采用单通道、无偏置的互相关计算，卷积核按原方向滑动。"}
           {padding > 0 &&
             (pool ? "虚线格按负无穷处理，不会改变窗口内的最大值。" : "输入外围的虚线格表示补零。")}
+        </p>
+      </div>
+      <div className={styles.explanation}>
+        <h3>
+          为什么输出是 {rows}×{cols}？
+        </h3>
+        <p>
+          高和宽分别计算。
+          {padding ? (
+            <>
+              上下左右各补 {padding} 格，每条边长增加 {2 * padding} 格。
+            </>
+          ) : (
+            "当前没有填充，直接在原图上滑动窗口。"
+          )}
+          ⌊ ⌋ 表示向下取整，只计算能走完的步数。
+        </p>
+        <p className={styles.rule}>输出边长 = ⌊(原边长 + 2 × 填充 − 窗口边长) ÷ 步长⌋ + 1</p>
+        {(vertical.length === horizontal.length
+          ? [["高和宽", horizontal] as const]
+          : [["高", vertical] as const, ["宽", horizontal] as const]
+        ).map(([label, axis]) => (
+          <div key={label} className={styles.axis}>
+            <strong>
+              {label} = ⌊({axis.paddedLength} − {size}) ÷ {stride}⌋ + 1 = {axis.output}
+            </strong>
+            <p>
+              {axis.travel === 0 ? (
+                "窗口边长刚好等于可用边长，不能再移动，起点就是唯一的位置。"
+              ) : (
+                <>
+                  窗口先占 {size} 格，还能移动 {axis.travel} 格。每步走 {stride} 格，能走 {axis.moves} 步。
+                  {axis.remainder > 0 && <>剩下 {axis.remainder} 格不够再走一步，因此向下取整。</>}
+                  加上起点，共有 {axis.output} 个位置。
+                </>
+              )}
+            </p>
+          </div>
+        ))}
+        <p>
+          每个窗口产生一个数，{rows} 行 × {cols} 列共得到 {cells.length} 个数。
+          {stride === 1 &&
+            padding > 0 &&
+            size === padding * 2 + 1 &&
+            "两端补的格数正好抵消窗口占用的额外格数，所以输出和原图一样大。"}
+          {size === 1 && padding > 0 && "1×1 卷积核可以完全落在补零区，这些位置的输出也是 0。"}
+          {stride > size && "步长大于窗口边长，相邻窗口之间会跳过一些输入格。"}
         </p>
       </div>
     </section>

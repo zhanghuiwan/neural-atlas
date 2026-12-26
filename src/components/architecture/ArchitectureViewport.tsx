@@ -9,6 +9,7 @@ type Props = {
   label: string;
   onControllerReady: (controller: ArchitectureViewportController | null) => void;
   onZoomChange: (zoom: number) => void;
+  onFitChange: (fitted: boolean) => void;
   onCanvasClick: () => void;
   children: React.ReactNode;
 };
@@ -19,6 +20,7 @@ export default function ArchitectureViewport({
   label,
   onControllerReady,
   onZoomChange,
+  onFitChange,
   onCanvasClick,
   children,
 }: Props) {
@@ -35,7 +37,8 @@ export default function ArchitectureViewport({
       const controller = window.ArchitectureViewport.create({
         viewport,
         canvas,
-        minZoom: 0.12,
+        minZoom: 0.01,
+        onFitChange,
         maxZoom: 2.2,
         fitOnMount: true,
         // A drag may begin on a card; consumeClickSuppression distinguishes it from a tap.
@@ -49,8 +52,8 @@ export default function ArchitectureViewport({
       });
       controllerRef.current = controller;
       onControllerReady(controller);
-      // Start small displays at reading size. The explicit fit button always shows the full graph.
-      if (view.zoom < 0.6) {
+      // Phones start with the full map. Selecting a node switches to reading scale.
+      if (view.zoom < 0.6 && !window.matchMedia("(max-width: 700px)").matches) {
         const zoom = 0.8;
         controller.zoomTo(zoom, true);
         controller.panBy(0, Math.max(0, (viewport.clientHeight - height * zoom) / 2));
@@ -66,7 +69,7 @@ export default function ArchitectureViewport({
       controllerRef.current = null;
       onControllerReady(null);
     };
-  }, [width, height, onControllerReady, onZoomChange]);
+  }, [width, height, onControllerReady, onZoomChange, onFitChange]);
 
   return (
     <div

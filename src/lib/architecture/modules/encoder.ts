@@ -16,6 +16,8 @@ export const ENCODER_GRAPH = createModuleGraph({
   nodes: [
     {
       id: "input",
+      alias: "输入序列",
+      purpose: "让图像中每个位置都可以与其他位置交换信息。",
       title: "图像序列",
       subtitle: "S = Hf × Wf",
       kind: "input",
@@ -34,6 +36,8 @@ export const ENCODER_GRAPH = createModuleGraph({
     },
     {
       id: "position",
+      alias: "位置编码",
+      purpose: "告诉网络每个特征来自哪里，并排除为凑齐尺寸而添加的空白。",
       title: "位置与掩码",
       subtitle: "2D Sine · Padding",
       kind: "position",
@@ -47,6 +51,8 @@ export const ENCODER_GRAPH = createModuleGraph({
     },
     {
       id: "attention",
+      alias: "多头注意力",
+      purpose: "让不同的头分别关注不同关系，例如附近的边缘或远处的相似物体。",
       title: "多头自注意力",
       subtitle: "8 头 · 每头 32 维",
       kind: "transformer",
@@ -66,6 +72,8 @@ export const ENCODER_GRAPH = createModuleGraph({
     },
     {
       id: "norm1",
+      alias: "残差连接",
+      purpose: "保留原有线索，同时吸收注意力带来的信息，避免数值尺度差异过大。",
       title: "残差与归一化 ①",
       subtitle: "Add → LayerNorm",
       kind: "operator",
@@ -81,6 +89,8 @@ export const ENCODER_GRAPH = createModuleGraph({
     },
     {
       id: "linear1",
+      alias: "前馈网络",
+      purpose: "给每个位置更多空间组合不同线索，学习更复杂的模式。",
       title: "前馈升维",
       subtitle: "Linear → ReLU",
       kind: "projection",
@@ -99,6 +109,8 @@ export const ENCODER_GRAPH = createModuleGraph({
     },
     {
       id: "linear2",
+      alias: "前馈投影",
+      purpose: "恢复原来的向量长度，才能和输入逐项相加。",
       title: "前馈降维",
       subtitle: "Linear · 2048 → 256",
       kind: "projection",
@@ -113,6 +125,8 @@ export const ENCODER_GRAPH = createModuleGraph({
     },
     {
       id: "norm2",
+      alias: "层归一化",
+      purpose: "保留进入前馈网络前的信息，稳定下一层收到的数值范围。",
       title: "残差与归一化 ②",
       subtitle: "Add → LayerNorm",
       kind: "operator",
@@ -127,6 +141,8 @@ export const ENCODER_GRAPH = createModuleGraph({
     },
     {
       id: "output",
+      alias: "编码输出",
+      purpose: "让后续层直接使用已经融合全图线索的特征。",
       title: "编码层输出",
       subtitle: "下一层或 Memory",
       kind: "output",

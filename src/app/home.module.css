@@ -168,10 +168,9 @@
   box-shadow: 0 7px 22px #1d35620e;
   transform: translateY(-2px);
 }
-.card a {
+.card > a {
   display: flex;
   flex-direction: column;
-  height: 100%;
   color: inherit;
   text-decoration: none;
   outline-offset: -4px;
@@ -261,7 +260,7 @@
   grid-template-columns: 1fr;
   gap: 12px;
 }
-.list .card a {
+.list .card > a {
   flex-direction: row;
   align-items: center;
 }
@@ -290,7 +289,7 @@
   padding: 0;
 }
 .list .save {
-  top: calc(50% - 16px);
+  top: 28px;
   right: 20px;
 }
 .empty {
@@ -441,4 +440,41 @@
     font-size: 12px;
     padding: 0 5px;
   }
+}
+
+.hits {
+  margin: 0 18px 14px;
+  border-top: 1px solid #e5eaf1;
+  padding-top: 10px;
+  font-size: 14px;
+}
+.list .hits {
+  margin-top: 10px;
+}
+.hits strong,
+.hits small {
+  font-size: 13px;
+  color: var(--muted);
+}
+.hits a {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 42px;
+  padding: 6px 0;
+  text-decoration: none;
+  color: #254ed8;
+  overflow-wrap: anywhere;
+}
+.hits svg {
+  flex: none;
+}
+.hits a:hover {
+  text-decoration: underline;
+}
+.hits summary {
+  cursor: pointer;
+  padding: 8px 0;
+  color: var(--muted);
 }

@@ -14,6 +14,8 @@ export const SPPF_GRAPH = createModuleGraph({
   nodes: [
     {
       id: "input",
+      alias: "输入特征",
+      purpose: "在较小的特征图上汇集周边信息，比直接处理原始大图更省计算。",
       title: "P5 特征图",
       subtitle: "YOLO11n · stride 32",
       kind: "input",
@@ -31,6 +33,8 @@ export const SPPF_GRAPH = createModuleGraph({
     },
     {
       id: "cv1",
+      alias: "降维卷积",
+      purpose: "先减少通道数，降低后续三次池化和拼接的开销。",
       title: "1×1 卷积降维",
       subtitle: "cv1 · 256 → 128",
       kind: "projection",
@@ -51,6 +55,8 @@ export const SPPF_GRAPH = createModuleGraph({
     },
     ...[5, 9, 13].map((span, i) => ({
       id: `pool${i + 1}`,
+      alias: "最大池化",
+      purpose: "每多做一次池化，就能在不缩小特征图的前提下看到更大范围的强响应。",
       title: `MaxPool 0${i + 1}`,
       subtitle: `等效窗口 ${span} × ${span}`,
       kind: "operator" as const,
@@ -75,6 +81,8 @@ export const SPPF_GRAPH = createModuleGraph({
     })),
     {
       id: "concat",
+      alias: "特征拼接",
+      purpose: "保留四种观察范围，让下一步自行组合局部细节和周边信息。",
       title: "通道拼接",
       subtitle: "Concat · 4 × 128",
       kind: "operator",
@@ -90,6 +98,8 @@ export const SPPF_GRAPH = createModuleGraph({
     },
     {
       id: "cv2",
+      alias: "融合卷积",
+      purpose: "将不同范围的线索混合起来，控制输出通道数。",
       title: "1×1 卷积融合",
       subtitle: "cv2 · 512 → 256",
       kind: "output",

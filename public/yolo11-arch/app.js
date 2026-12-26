@@ -2099,13 +2099,17 @@ function renderSubmoduleDetailBody(item) {
 function revealLayer() {
   const selected = diagram.querySelector(".node-hit.is-selected");
   if (!selected) return;
+  if (window.matchMedia("(max-width: 760px)").matches) {
+    diagramScroll.scrollIntoView({block:"start",behavior:"instant"});
+  }
   const node = selected.getBoundingClientRect();
   const viewport = diagramScroll.getBoundingClientRect();
   const docked = window.matchMedia("(min-width: 761px)").matches;
   const left = detailPanel.classList.contains("is-left");
   const available = viewport.width - (docked ? detailPanel.offsetWidth : 0);
   const x = viewport.x + (left ? viewport.width - available : 0) + available / 2;
-  const y = viewport.y + Math.min(viewport.height / 2, node.height / 2 + 24);
+  const visibleHeight = docked ? viewport.height : Math.min(viewport.height, Math.max(90, window.innerHeight / 2 - viewport.y - 12));
+  const y = viewport.y + Math.max(16, (visibleHeight - node.height) / 2) + node.height / 2;
   ensureArchitectureViewport().panBy(x - node.x - node.width / 2, y - node.y - node.height / 2);
 }
 
@@ -2258,7 +2262,7 @@ function bindDrawer() {
     if (event.target.closest?.(".unit-card")) return;
     closeDetailDrawer();
   });
-  detailPanel.addEventListener("click", (event) => event.stopPropagation());
+
   document.addEventListener("click", (event) => {
     if (!state.detailOpen) return;
     if (!root.contains(event.target) || detailPanel.contains(event.target)) return;
@@ -2467,6 +2471,10 @@ const compareBody = () => document.querySelector("#compareBody");
 function renderCompareModal() {
   const body = compareBody();
   if (!body) return;
+  document.querySelector("#compareSelection").textContent = t("compare.selection", {
+    model: modelName(state.modelKey),
+    scale: state.modelKey,
+  });
   const cmp = SHARED.VERSION_COMPARISON;
   const versionKeys = ["v5", "v8", "v11", "v26"];
   const versions = versionKeys.map((k) => VERSIONS[k]);
@@ -2490,19 +2498,20 @@ function renderCompareModal() {
     </section>
 
     <section class="ref-section">
-      <h3>${escapeHtml(t("compare.matrix"))}</h3>
-      <div class="compare-matrix-wrap">
+      <h3 id="compareMatrixTitle">${escapeHtml(t("compare.matrix"))}</h3>
+      <p class="compare-scroll-hint">${escapeHtml(t("compare.scrollHint"))}</p>
+      <div class="compare-matrix-wrap" role="region" aria-labelledby="compareMatrixTitle" tabindex="0">
         <table class="compare-matrix">
           <thead>
             <tr>
-              <th>${escapeHtml(t("compare.dimension"))}</th>
-              ${versions.map((v) => `<th class="${v.key === state.versionKey ? "is-current" : ""}">${v.name}</th>`).join("")}
+              <th scope="col">${escapeHtml(t("compare.dimension"))}</th>
+              ${versions.map((v) => `<th scope="col" class="${v.key === state.versionKey ? "is-current" : ""}">${v.name}</th>`).join("")}
             </tr>
           </thead>
           <tbody>
             ${cmp.matrix.map((row) => `
               <tr>
-                <td class="matrix-dim">${escapeHtml(pickLang(row[0]))}</td>
+                <th scope="row" class="matrix-dim">${escapeHtml(pickLang(row[0]))}</th>
                 ${row.slice(1).map((cell, i) => `<td class="${versionKeys[i] === state.versionKey ? "is-current" : ""}">${escapeHtml(pickLang(String(cell)))}</td>`).join("")}
               </tr>
             `).join("")}
@@ -2532,6 +2541,7 @@ function openCompareModal(trigger = document.querySelector("#compareTrigger")) {
   if (!modal) return;
   compareReturnFocus = trigger || document.activeElement;
   renderCompareModal();
+  modal.querySelector(".reference-modal-card").scrollTop = 0;
   modal.inert = false;
   modal.classList.add("is-open");
   modal.setAttribute("aria-hidden", "false");

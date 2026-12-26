@@ -19,6 +19,8 @@ export const ATTENTION_GRAPH = createModuleGraph({
   nodes: [
     {
       id: "input",
+      alias: "自注意力",
+      purpose: "让每个位置从同一张图里寻找能帮助理解自己的其他位置。",
       title: "自注意力输入",
       subtitle: "图像特征与位置",
       kind: "input",
@@ -36,6 +38,8 @@ export const ATTENTION_GRAPH = createModuleGraph({
     },
     {
       id: "qk",
+      alias: "查询与键",
+      purpose: "查询表示需要寻找什么，键表示每个位置能匹配什么，两者一起决定相关性。",
       title: "Q、K 投影",
       subtitle: "查询与键 · 8 头",
       kind: "projection",
@@ -51,6 +55,8 @@ export const ATTENTION_GRAPH = createModuleGraph({
     },
     {
       id: "scores",
+      alias: "注意力分数",
+      purpose: "先比较各位置的相关性，再缩小分数差距，避免权重过度集中。",
       title: "缩放点积",
       subtitle: "QKᵀ / √32 + M",
       kind: "operator",
@@ -67,6 +73,8 @@ export const ATTENTION_GRAPH = createModuleGraph({
     },
     {
       id: "softmax",
+      alias: "概率归一化",
+      purpose: "将相关性变成总和为 1 的权重，决定从每个位置取多少信息。",
       title: "Softmax",
       subtitle: "按行归一化",
       kind: "operator",
@@ -84,6 +92,8 @@ export const ATTENTION_GRAPH = createModuleGraph({
     },
     {
       id: "value",
+      alias: "值向量",
+      purpose: "将实际要传递的内容与用来判断相关性的线索分开。",
       title: "V 投影",
       subtitle: "值 · 8 头",
       kind: "projection",
@@ -98,6 +108,8 @@ export const ATTENTION_GRAPH = createModuleGraph({
     },
     {
       id: "aggregate",
+      alias: "加权汇总",
+      purpose: "让更相关的位置对结果贡献更多，同时保留其他位置的信息。",
       title: "加权求和",
       subtitle: "每头计算 AV",
       kind: "transformer",
@@ -113,6 +125,8 @@ export const ATTENTION_GRAPH = createModuleGraph({
     },
     {
       id: "concat",
+      alias: "多头合并",
+      purpose: "同一位置从不同角度得到的线索需要合在一起，才能交给下一步使用。",
       title: "多头拼接",
       subtitle: "8 × 32 → 256",
       kind: "operator",
@@ -127,6 +141,8 @@ export const ATTENTION_GRAPH = createModuleGraph({
     },
     {
       id: "output",
+      alias: "输出映射",
+      purpose: "学习如何混合不同头的结果，并恢复到能和原输入相加的维度。",
       title: "输出投影",
       subtitle: "Linear · 256 → 256",
       kind: "output",

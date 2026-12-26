@@ -95,3 +95,20 @@ test("YOLO overview uses the same resolved layers as the detailed graph", () => 
     }
   }
 });
+
+import { nodeIndex } from "../src/lib/nodeIndex";
+import { matchingNodes } from "../src/lib/catalog";
+
+test("node search resolves bilingual names, training mode and versioned layer links", () => {
+  const find = (slug: string, query: string) =>
+    matchingNodes(getEntry(slug)!, nodeIndex[slug], query)[0]?.href;
+  for (const term of ["目标查询", "Object Queries", "detr object queries", "object_queries"]) {
+    assert.equal(find("detr", term), "/models/detr/?node=queries");
+  }
+  assert.equal(find("deimv2", "去噪查询"), "/models/deimv2/?mode=training&node=dn-query");
+  assert.equal(find("yolo", "C2f"), "/models/yolo/?version=v8&view=layers&node=2");
+  assert.equal(find("encoder", "多头注意力"), "/modules/encoder/?node=attention");
+  assert.equal(find("detr", "不存在"), undefined);
+  for (const graph of Object.values(graphs))
+    for (const n of graph.nodes) assert.ok(n.purpose && n.alias, n.id);
+});

@@ -37,6 +37,17 @@ export function createYoloGraph({ name, yamlUrl, layers, nc, regMax, end2end }: 
     return { name: `Layer ${id}`, shape: ["B", channels, outSize, outSize] as TensorShape };
   };
 
+  const explanations: Record<string, [string, string]> = {
+    stem: ["初始卷积", "先识别颜色、边缘等局部线索，缩小图像以降低后续计算量。"],
+    p3: ["浅层骨干", "细密的网格可以保留容易在缩小过程中丢失的小物体。"],
+    p4: ["中层骨干", "把局部纹理组合成更完整的物体部件，兼顾细节和上下文。"],
+    p5: ["深层骨干", "让每个位置综合更大范围的内容，帮助分辨物体的整体形状。"],
+    sppf: ["空间金字塔池化", "让同一位置同时参考近处和远处的线索，提高对不同大小物体的识别能力。"],
+    fpn4: ["特征金字塔", "把深层提取的物体信息送回更细的网格，改善定位。"],
+    fpn3: ["特征金字塔", "把物体类别线索与精细轮廓结合起来，帮助发现小目标。"],
+    pan4: ["路径聚合", "把精细的边缘信息传给中等大小的检测网格。"],
+    pan5: ["路径聚合", "让最粗的网格也能利用前面提取的位置细节。"],
+  };
   function stage(
     id: string,
     title: string,
@@ -57,6 +68,8 @@ export function createYoloGraph({ name, yamlUrl, layers, nc, regMax, end2end }: 
     return {
       id,
       title,
+      alias: explanations[id][0],
+      purpose: explanations[id][1],
       summary,
       explore,
       kind: start < 10 ? "backbone" : "projection",
@@ -79,6 +92,8 @@ export function createYoloGraph({ name, yamlUrl, layers, nc, regMax, end2end }: 
       title: `Detect · P${scale}`,
       subtitle: `Box ${4 * regMax} + Class ${nc}`,
       kind: "head",
+      alias: "检测头",
+      purpose: "把网格中的特征变成可用的检测结果，回答物体在哪里、可能属于哪一类。",
       inputs: [tensor(source)],
       outputs: [{ name: "解码前，框与类别合计", shape: ["B", nc + 4 * regMax, outSize, outSize] }],
       summary: `在 ${outSize} × ${outSize} 个位置预测边框和类别。这里展示解码前的输出通道。`,

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useRef } from "react";
 import {
+  ArrowRight,
   ArrowUpRight,
   BookOpen,
   Boxes,
@@ -18,11 +19,21 @@ import { repository } from "../lib/site";
 import styles from "./ModelNav.module.css";
 
 const steps = [
-  [Waypoints, "选择一张图谱", "按名称或关键词搜索，也可以直接从完整网络、模块或算子开始。"],
+  [
+    Waypoints,
+    "选择一张图谱",
+    "搜索图谱或节点中英文名，例如「目标查询」或 Object Queries。点击匹配节点可直接定位。",
+  ],
   [
     MousePointer2,
     "跟随数据流",
-    "拖动画布平移，滚轮缩放。点击节点查看输入、输出和参数。带有深入链接的节点可以继续展开到另一张图谱。",
+    <span key="instructions">
+      <span className={styles.mouse}>拖动画布平移，滚轮缩放。点击节点查看输入、输出和参数。</span>
+      <span className={styles.touch}>
+        单指拖动画布，点 ＋ / − 缩放。用「查看节点」定位，点「阅读」放大选中位置。
+      </span>
+      点「深入查看」进入下一层。
+    </span>,
   ],
   [
     SlidersHorizontal,
@@ -84,7 +95,7 @@ export default function ModelNav() {
             </section>
           ))}
           <Link href="/models/detr/?node=encoder" onClick={() => dialog.current?.close()}>
-            从 DETR 编码器开始 <ArrowUpRight size={16} />
+            从 DETR 编码器开始 <ArrowRight size={16} />
           </Link>
         </div>
       </dialog>

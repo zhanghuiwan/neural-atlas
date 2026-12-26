@@ -9,6 +9,10 @@ declare global {
     zoomTo(value: number, resetPan?: boolean): ArchitectureViewportState;
     zoomAt(value: number, clientX?: number, clientY?: number): ArchitectureViewportState;
     panBy(dx: number, dy: number): ArchitectureViewportState;
+    focusBox(
+      box: { x: number; y: number; width: number; height: number },
+      preferredZoom?: number,
+    ): ArchitectureViewportState;
     fit(padding?: number, maxZoom?: number): ArchitectureViewportState;
     reset(zoom?: number): ArchitectureViewportState;
     consumeClickSuppression(): boolean;
@@ -28,6 +32,7 @@ declare global {
         getView: () => ArchitectureViewportState;
         setView: (view: ArchitectureViewportState) => void;
         onZoomChange?: (view: ArchitectureViewportState) => void;
+        onFitChange?: (fitted: boolean) => void;
         onPanEnd?: (moved: boolean) => void;
       }): ArchitectureViewportController;
     };

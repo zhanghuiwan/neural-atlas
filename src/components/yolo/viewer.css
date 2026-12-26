@@ -1058,9 +1058,43 @@
 }
 
 /* ===== 版本对比 modal ===== */
+#compareModal .reference-modal-card {
+  width: min(1280px, 100%);
+  max-height: calc(100dvh - 80px);
+  overscroll-behavior: contain;
+}
+
+#compareModal .reference-modal-head {
+  z-index: 4;
+}
+
+#compareModal .reference-close {
+  flex: none;
+  width: 40px;
+  height: 40px;
+}
+
+.compare-context {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+}
+
+.compare-context strong {
+  color: var(--primary-strong);
+}
+
+.compare-scroll-hint {
+  display: none;
+  margin: 0;
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
 .compare-timeline {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  overflow-wrap: anywhere;
   gap: 12px;
   margin-top: 8px;
 }
@@ -1125,7 +1159,9 @@
 }
 
 .compare-matrix-wrap {
-  overflow-x: auto;
+  overflow: auto;
+  max-height: 56dvh;
+  isolation: isolate;
   border: 1px solid var(--line);
   border-radius: 8px;
   margin-top: 8px;
@@ -1133,7 +1169,11 @@
 
 .compare-matrix {
   width: 100%;
-  border-collapse: collapse;
+  min-width: 900px;
+  table-layout: fixed;
+  overflow-wrap: anywhere;
+  border-collapse: separate;
+  border-spacing: 0;
   font-size: 0.82rem;
 }
 
@@ -1160,6 +1200,17 @@
   z-index: 1;
 }
 
+.compare-matrix tr > :first-child {
+  position: sticky;
+  left: 0;
+  z-index: 2;
+}
+
+.compare-matrix thead th:first-child {
+  width: clamp(104px, 16vw, 200px);
+  z-index: 3;
+}
+
 .compare-matrix thead th.is-current {
   background: var(--primary);
   color: var(--bg);
@@ -1173,7 +1224,49 @@
   font-weight: 780;
   background: var(--surface);
   color: var(--primary-strong);
-  white-space: nowrap;
+}
+
+@media (max-width: 995px) {
+  .compare-timeline {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .compare-scroll-hint {
+    display: block;
+  }
+}
+
+@media (max-width: 760px) {
+  #compareModal {
+    padding: 12px 8px;
+  }
+
+  #compareModal .reference-modal-card {
+    max-height: calc(100dvh - 24px);
+  }
+
+  #compareModal .reference-modal-head {
+    align-items: flex-start;
+    padding: 12px;
+    gap: 4px;
+  }
+
+  #compareBody {
+    padding: 12px;
+  }
+
+  .compare-timeline {
+    grid-template-columns: 1fr;
+  }
+
+  .compare-matrix {
+    min-width: 760px;
+  }
+
+  .compare-matrix th,
+  .compare-matrix td {
+    padding: 8px;
+  }
 }
 
 .compare-matrix tbody tr:hover td {

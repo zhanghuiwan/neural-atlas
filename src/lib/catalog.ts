@@ -160,3 +160,32 @@ export function matches(entry: Entry, query: string) {
     .split(/\s+/)
     .every((term) => text.includes(term));
 }
+
+export type NodeHit = {
+  title: string;
+  alias?: string;
+  terms: string;
+  href: string;
+  training?: boolean;
+};
+
+function normalize(value: string) {
+  return value
+    .normalize("NFKC")
+    .toLowerCase()
+    .replace(/[\s·、_-]+/g, "");
+}
+export function matchingNodes(entry: Entry, nodes: NodeHit[] = [], query: string) {
+  const terms = query.trim().split(/\s+/).map(normalize).filter(Boolean);
+  if (!terms.length || terms.every((t) => normalize(entry.slug) === t)) return [];
+  const parent = normalize(entry.name + " " + entry.slug);
+  const hits = nodes.flatMap((node) => {
+    const label = normalize([node.title, node.alias].join(" "));
+    const searchable = label + " " + normalize(node.terms);
+    const matches = (t: string) => searchable.includes(t);
+    if (!terms.some(matches) || !terms.every((t) => matches(t) || parent.includes(t))) return [];
+    const score = terms.every((t) => label.includes(t)) ? 0 : 1;
+    return [{ node, score }];
+  });
+  return hits.sort((a, b) => a.score - b.score).map((hit) => hit.node);
+}

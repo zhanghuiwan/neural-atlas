@@ -17,6 +17,8 @@ export const DEIMV2_GRAPH = {
   nodes: [
     {
       id: "image",
+      alias: "输入图像",
+      purpose: "同一张图片交给两条路径，一条识别内容，另一条保留边缘等细节。",
       title: "Input Image",
       subtitle: "RGB · 640 × 640",
       kind: "input",
@@ -34,6 +36,8 @@ export const DEIMV2_GRAPH = {
     },
     {
       id: "dinov3",
+      alias: "语义分支",
+      purpose: "把图片分成小块并比较它们之间的关系，帮助模型理解画面内容。",
       title: "DINOv3 ViT-S/16+",
       subtitle: "Semantic branch · 12 blocks",
       kind: "backbone",
@@ -63,6 +67,8 @@ export const DEIMV2_GRAPH = {
     },
     {
       id: "dinov3-scales",
+      alias: "语义特征缩放",
+      purpose: "把图像内容线索调整到三种大小，以便与对应的细节特征逐位置融合。",
       title: "Semantic Resize",
       subtitle: "ViT taps → 1/8, 1/16, 1/32",
       kind: "projection",
@@ -90,6 +96,8 @@ export const DEIMV2_GRAPH = {
     },
     {
       id: "sta",
+      alias: "空间先验",
+      purpose: "用卷积保留边缘和纹理，补充分块后容易丢失的局部线索。",
       explore: "conv2d",
       title: "STA · Spatial Prior",
       subtitle: "Conv detail branch",
@@ -119,6 +127,8 @@ export const DEIMV2_GRAPH = {
     },
     {
       id: "sta-scales",
+      alias: "多尺度细节",
+      purpose: "分别保留粗细不同的结构，让大小不同的物体都能被看见。",
       title: "STA Multi-scale",
       subtitle: "Stride 8 / 16 / 32",
       kind: "projection",
@@ -140,6 +150,8 @@ export const DEIMV2_GRAPH = {
     },
     {
       id: "f3",
+      alias: "浅层特征融合",
+      purpose: "在较密的网格上结合内容与轮廓，保留小物体的位置线索。",
       explore: "conv2d",
       title: "F3 · Feature Fusion",
       subtitle: "1/8 · 80×80 · 512 → 256",
@@ -165,6 +177,8 @@ export const DEIMV2_GRAPH = {
     },
     {
       id: "f4",
+      alias: "中层特征融合",
+      purpose: "在中等分辨率下兼顾物体的形状和周边环境。",
       explore: "conv2d",
       title: "F4 · Feature Fusion",
       subtitle: "1/16 · 40×40 · 640 → 256",
@@ -189,6 +203,8 @@ export const DEIMV2_GRAPH = {
     },
     {
       id: "f5",
+      alias: "深层特征融合",
+      purpose: "在较粗的网格上综合大范围信息，为后续全局比较做准备。",
       explore: "conv2d",
       title: "F5 · Feature Fusion",
       subtitle: "1/32 · 20×20 · 640 → 256",
@@ -213,6 +229,8 @@ export const DEIMV2_GRAPH = {
     },
     {
       id: "p5-encoder",
+      alias: "尺度内编码器",
+      purpose: "在位置最少的一层比较远处的区域，降低全局注意力的计算量。",
       title: "P5 Intra Transformer",
       subtitle: "One Encoder Layer · 8 heads",
       kind: "transformer",
@@ -240,6 +258,8 @@ export const DEIMV2_GRAPH = {
     },
     {
       id: "fpn",
+      alias: "特征金字塔",
+      purpose: "把深层对物体的理解传回细密网格，帮助识别小目标。",
       explore: "conv2d",
       title: "Top-down FPN",
       subtitle: "Upsample + Sum",
@@ -274,6 +294,8 @@ export const DEIMV2_GRAPH = {
     },
     {
       id: "pan",
+      alias: "路径聚合",
+      purpose: "把浅层的定位线索再传回较粗的网格，改善边界预测。",
       explore: "conv2d",
       title: "Bottom-up PAN",
       subtitle: "SCDown + Sum",
@@ -306,6 +328,8 @@ export const DEIMV2_GRAPH = {
     },
     {
       id: "p3",
+      alias: "小目标特征",
+      purpose: "用密集位置表示小物体，减少细节损失。",
       title: "P3 · PAN Output",
       subtitle: "Stride 8 · Small objects",
       kind: "output",
@@ -317,6 +341,8 @@ export const DEIMV2_GRAPH = {
     },
     {
       id: "p4",
+      alias: "中目标特征",
+      purpose: "在细节和覆盖范围之间折中，帮助识别中等大小的物体。",
       title: "P4 · PAN Output",
       subtitle: "Stride 16 · Medium objects",
       kind: "output",
@@ -328,6 +354,8 @@ export const DEIMV2_GRAPH = {
     },
     {
       id: "p5",
+      alias: "大目标特征",
+      purpose: "让一个位置参考更大范围，帮助判断大物体的整体形状。",
       title: "P5 · PAN Output",
       subtitle: "Stride 32 · Large objects",
       kind: "output",
@@ -339,6 +367,8 @@ export const DEIMV2_GRAPH = {
     },
     {
       id: "memory",
+      alias: "多尺度拼接",
+      purpose: "将不同大小的网格整理到一个序列里，让解码器能同时查找三种尺度的线索。",
       title: "Flatten + Concat",
       subtitle: "Multi-scale encoder memory",
       kind: "operator",
@@ -362,6 +392,8 @@ export const DEIMV2_GRAPH = {
     },
     {
       id: "enc-score",
+      alias: "编码器打分",
+      purpose: "先粗略估计哪些位置可能包含物体，把精细计算留给更有希望的位置。",
       title: "Encoder Score Head",
       subtitle: "256 → 80 classes",
       kind: "head",
@@ -382,6 +414,8 @@ export const DEIMV2_GRAPH = {
     },
     {
       id: "anchors",
+      alias: "锚框生成",
+      purpose: "为每个位置提供一个初始参考框，后面只需学习如何调整它。",
       title: "Anchor Generation",
       subtitle: "Multi-scale reference anchors",
       kind: "position",
@@ -404,6 +438,8 @@ export const DEIMV2_GRAPH = {
     },
     {
       id: "topk",
+      alias: "查询筛选",
+      purpose: "从 8400 个位置中挑出最值得继续检查的 300 个候选，减少解码工作量。",
       title: "Top-K Query Selection",
       subtitle: "8400 locations → 300 queries",
       kind: "embedding",
@@ -434,6 +470,8 @@ export const DEIMV2_GRAPH = {
     },
     {
       id: "query-pos",
+      alias: "查询位置编码",
+      purpose: "把候选框的位置和大小转换成解码器能使用的提示。",
       title: "Query Position MLP",
       subtitle: "Reference box → 256-d",
       kind: "position",
@@ -452,6 +490,8 @@ export const DEIMV2_GRAPH = {
     },
     {
       id: "decoder",
+      alias: "解码器",
+      purpose: "反复查看候选附近不同尺度的图像特征，逐步修正类别和边界。",
       title: "DEIM Decoder",
       subtitle: "Multi-scale attention",
       kind: "transformer",
@@ -485,6 +525,8 @@ export const DEIMV2_GRAPH = {
     },
     {
       id: "pred-head",
+      alias: "预测头",
+      purpose: "将每个候选的内部特征转换为可比较的类别分数和边界预测。",
       title: "Prediction Heads",
       subtitle: "Classes + box distribution",
       kind: "head",
@@ -510,6 +552,8 @@ export const DEIMV2_GRAPH = {
     },
     {
       id: "postprocess",
+      alias: "后处理",
+      purpose: "把高分预测映射回原图，让用户能看到物体的位置和类别。",
       title: "PostProcessor",
       subtitle: "Sigmoid + Top-300",
       kind: "operator",
@@ -539,6 +583,8 @@ export const DEIMV2_GRAPH = {
     },
     {
       id: "output",
+      alias: "检测结果",
+      purpose: "将框、类别和分数一一对应，方便在原图上标记目标。",
       title: "Detection Results",
       subtitle: "Scores · Labels · Boxes",
       kind: "output",
@@ -562,6 +608,8 @@ export const DEIMV2_GRAPH = {
     },
     {
       id: "gt",
+      alias: "真实标注",
+      purpose: "提供正确类别和位置，用来检查预测和生成训练练习。",
       title: "Ground Truth Targets",
       subtitle: "Training-only labels + boxes",
       kind: "training",
@@ -585,6 +633,8 @@ export const DEIMV2_GRAPH = {
     },
     {
       id: "dn-query",
+      alias: "去噪查询",
+      purpose: "刻意扰动已知答案，让模型练习从有偏差的类别和框中恢复真实目标。",
       title: "Contrastive DN Query",
       subtitle: "Noisy GT queries",
       kind: "training",
@@ -617,6 +667,8 @@ export const DEIMV2_GRAPH = {
     },
     {
       id: "matcher",
+      alias: "匈牙利匹配",
+      purpose: "决定每个预测应该向哪个真实物体学习，避免重复分配。",
       title: "Hungarian Matcher",
       subtitle: "One-to-one assignment",
       kind: "training",
@@ -648,6 +700,8 @@ export const DEIMV2_GRAPH = {
     },
     {
       id: "criterion",
+      alias: "训练损失",
+      purpose: "汇总分类、定位和各层之间的学习反馈，指导参数更新。",
       title: "DEIMCriterion",
       subtitle: "MAL · Box · FGL · DDF",
       kind: "loss",

@@ -7,6 +7,8 @@ type Props = {
   layout: NodeLayout;
   theme: ArchitectureTheme;
   selected: boolean;
+  expanded?: boolean;
+  connected?: boolean;
   onSelect: (id: string, element: SVGGElement) => void;
   onHover: (id: string) => void;
   shouldIgnoreClick: () => boolean;
@@ -28,6 +30,8 @@ export default function ArchitectureNodeCard({
   layout,
   theme,
   selected,
+  expanded,
+  connected,
   onSelect,
   onHover,
   shouldIgnoreClick,
@@ -37,7 +41,7 @@ export default function ArchitectureNodeCard({
   const radius =
     visual.shape === "rectangle" ? 0 : visual.shape === "pill" ? height / 2 : (visual.radius ?? 10);
   const output = node.outputs?.[0]?.shape.join(" × ");
-  const stroke = selected ? visual.selectedStroke : visual.stroke;
+  const stroke = selected || connected ? visual.selectedStroke : visual.stroke;
   const repeats = node.repeat?.match(/^(\d+) (identical|decoder)/i)?.[1];
   const badge = visual.badge ?? (repeats ? `×${repeats}` : "");
   const stacked = visual.variant === "stacked" || !!repeats;
@@ -55,7 +59,9 @@ export default function ArchitectureNodeCard({
       onMouseEnter={() => onHover(node.id)}
       onMouseLeave={() => onHover("")}
       aria-label={`${node.title}，查看节点详情${node.explore ? "和内部结构" : ""}`}
-      aria-expanded={selected}
+      aria-expanded={!!expanded}
+      aria-pressed={selected}
+      data-connected={connected || undefined}
       onClick={(event) => {
         event.stopPropagation();
         if (!shouldIgnoreClick()) onSelect(node.id, event.currentTarget);
@@ -88,7 +94,8 @@ export default function ArchitectureNodeCard({
         rx={radius}
         fill={visual.fill}
         stroke={stroke}
-        strokeWidth={selected ? 2.8 : 1.5}
+        strokeWidth={selected ? 3.5 : connected ? 2 : 1.5}
+        strokeDasharray={connected && !selected ? "6 3" : undefined}
       />
       <text
         x={14}

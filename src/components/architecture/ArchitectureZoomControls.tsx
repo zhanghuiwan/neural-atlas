@@ -12,7 +12,7 @@ export default function ArchitectureZoomControls({ controller, zoom }: Props) {
       <button
         type="button"
         aria-label="缩小"
-        disabled={!controller || zoom <= 0.12}
+        disabled={!controller || zoom <= 0.01}
         onClick={() => controller?.zoomTo(zoom - 0.12)}
       >
         <Minus size={17} />
