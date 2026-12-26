@@ -54,7 +54,11 @@
         this.wasUnavailable = true;
         return;
       }
-      const shouldFit = this.options.fitOnMount !== false && (!this.hasFit || this.wasUnavailable);
+      const resized = width !== this.viewportWidth || height !== this.viewportHeight;
+      this.viewportWidth = width;
+      this.viewportHeight = height;
+      const shouldFit = this.options.fitOnMount !== false &&
+        (!this.hasFit || this.wasUnavailable || (resized && this.fitted));
       this.wasUnavailable = false;
       if (shouldFit) this.fit();
       else this.apply();
@@ -69,6 +73,7 @@
     }
 
     commit(next, notifyZoom = true) {
+      this.fitted = false;
       const previous = this.readView();
       const view = {
         zoom: clamp(Number(next.zoom ?? previous.zoom), this.minZoom, this.maxZoom),
@@ -133,11 +138,13 @@
       const zoom = clamp(Math.min(maxZoom, width / size.width, height / size.height), this.minZoom, this.maxZoom);
       this.hasFit = true;
       this.wasUnavailable = false;
-      return this.commit({
+      const result = this.commit({
         zoom,
         panX: Math.max(0, (viewportWidth - size.width * zoom) / 2),
         panY: Math.max(0, (viewportHeight - size.height * zoom) / 2),
       });
+      this.fitted = true;
+      return result;
     }
 
     reset(zoom = 0.45) { return this.zoomTo(zoom, true); }
@@ -171,8 +178,10 @@
       const dx = event.clientX - this.pan.startX;
       const dy = event.clientY - this.pan.startY;
       if (Math.abs(dx) + Math.abs(dy) > 4) this.pan.moved = true;
-      this.commit({ panX: this.pan.panX + dx, panY: this.pan.panY + dy }, false);
-      if (this.pan.moved) event.preventDefault();
+      if (this.pan.moved) {
+        this.commit({ panX: this.pan.panX + dx, panY: this.pan.panY + dy }, false);
+        event.preventDefault();
+      }
     }
 
     handlePointerEnd(event) {
@@ -186,8 +195,12 @@
     }
 
     handleKeyDown(event) {
-      if (this.isInteractiveTarget(event.target)) return;
-      if (event.key === "0") { event.preventDefault(); this.reset(0.45); }
+      if (this.isInteractiveTarget(event.target) || event.ctrlKey || event.metaKey || event.altKey) return;
+      if (event.key === "0") { event.preventDefault(); this.options.fitOnMount ? this.fit() : this.reset(0.45); }
+      else if (event.key === "ArrowUp") { event.preventDefault(); this.panBy(0, 60); }
+      else if (event.key === "ArrowDown") { event.preventDefault(); this.panBy(0, -60); }
+      else if (event.key === "ArrowRight") { event.preventDefault(); this.panBy(-60, 0); }
+      else if (event.key === "ArrowLeft") { event.preventDefault(); this.panBy(60, 0); }
       else if (event.key === "f" || event.key === "F") { event.preventDefault(); this.fit(); }
       else if (event.key === "+" || event.key === "=") { event.preventDefault(); this.zoomTo(this.readView().zoom + 0.12); }
       else if (event.key === "-") { event.preventDefault(); this.zoomTo(this.readView().zoom - 0.12); }
@@ -211,4 +224,5 @@
   }
 
   global.ArchitectureViewport = { create: (options) => new ArchitectureViewportController(options) };
+  global.dispatchEvent(new Event("architecture-viewport-ready"));
 })(window);

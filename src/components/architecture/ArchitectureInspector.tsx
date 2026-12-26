@@ -1,70 +1,112 @@
 "use client";
 
+import { ArrowRight, ArrowUpRight, X } from "lucide-react";
+import Link from "next/link";
+import { useEffect, useRef } from "react";
+import { getEntry } from "../../lib/catalog";
 import type { ArchitectureNode } from "../../lib/architecture/types";
 import styles from "./ArchitectureInspector.module.css";
 
-const labels: Record<string, string> = {
-  input: "INPUT", preprocess: "PREPROCESS", backbone: "BACKBONE", projection: "PROJECTION",
-  operator: "OPERATOR", position: "POSITION", transformer: "TRANSFORMER",
-  embedding: "QUERY / EMBEDDING", head: "PREDICTION HEAD", output: "OUTPUT",
-  training: "TRAINING", loss: "LOSS",
+const labels: Record<ArchitectureNode["kind"], string> = {
+  input: "输入",
+  preprocess: "预处理",
+  backbone: "骨干网络",
+  projection: "特征投影",
+  operator: "运算",
+  position: "位置编码",
+  transformer: "Transformer",
+  embedding: "嵌入",
+  head: "预测头",
+  output: "输出",
+  training: "训练",
+  loss: "损失",
 };
 
-function TensorRows({ title, items }: { title: string; items: Array<{ name: string; shape: Array<string | number> }> }) {
+type Item = { name: string; value: string } | { name: string; shape: Array<string | number> };
+
+function Rows({ title, items }: { title: string; items?: Item[] }) {
+  if (!items?.length) return null;
   return (
-    <section className="detail-section">
+    <section>
       <h3>{title}</h3>
-      <div className={styles.rows}>
+      <dl className={styles.rows}>
         {items.map((item) => (
-          <div className={styles.row} key={item.name}>
-            <span>{item.name}</span><code>{item.shape.map(String).join(" × ")}</code>
+          <div key={item.name}>
+            <dt>{item.name}</dt>
+            <dd>
+              <code>{"shape" in item ? item.shape.join(" × ") : item.value}</code>
+            </dd>
           </div>
         ))}
-      </div>
+      </dl>
     </section>
   );
 }
 
-function ParameterRows({ items }: { items: Array<{ name: string; value: string }> }) {
-  return (
-    <section className="detail-section">
-      <h3>关键参数</h3>
-      <div className={styles.rows}>
-        {items.map((item) => <div className={styles.row} key={item.name}><span>{item.name}</span><code>{item.value}</code></div>)}
-      </div>
-    </section>
-  );
-}
+type Props = { node: ArchitectureNode; left: boolean; onClose: () => void };
 
-export default function ArchitectureInspector({
-  node, open, onClose,
-}: { node: ArchitectureNode | undefined; open: boolean; onClose: () => void }) {
+export default function ArchitectureInspector({ node, left, onClose }: Props) {
+  const closeButton = useRef<HTMLButtonElement>(null);
+  const target = node.explore ? getEntry(node.explore) : undefined;
+
+  useEffect(() => {
+    closeButton.current?.focus({ preventScroll: true });
+    const escape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") onClose();
+    };
+    document.addEventListener("keydown", escape);
+    return () => document.removeEventListener("keydown", escape);
+  }, [onClose]);
+
   return (
-    <aside className={`detail-panel ${styles.inspector}${open ? " is-open" : ""}`} aria-live="polite" aria-hidden={!open} inert={!open}>
-      {node ? (
-        <>
-          <div className="detail-head">
-            <div className="detail-title-area">
-              <p className="panel-kicker">{labels[node.kind] || node.kind.toUpperCase()}</p>
-              <h2>{node.title}</h2>
-              {node.subtitle ? <p className={styles.subtitle}>{node.subtitle}</p> : null}
-            </div>
-            <button className="detail-close" type="button" aria-label="关闭模块详情" onClick={onClose}>×</button>
-          </div>
-          <div className={`detail-body ${styles.body}`}>
-            <p className="detail-summary">{node.summary}</p>
-            {node.repeat ? <p className={styles.repeat}>重复结构：{node.repeat}</p> : null}
-            {node.inputs?.length ? <TensorRows title="输入 Tensor" items={node.inputs} /> : null}
-            {node.outputs?.length ? <TensorRows title="输出 Tensor" items={node.outputs} /> : null}
-            {node.parameters?.length ? <ParameterRows items={node.parameters} /> : null}
-            <section className="detail-section">
-              <h3>结构说明</h3>
-              <ul className={styles.details}>{node.details.map((detail, index) => <li key={index}>{detail}</li>)}</ul>
-            </section>
-            {node.sourceUrl ? <a className={styles.source} href={node.sourceUrl} target="_blank" rel="noreferrer">查看官方源码 ↗</a> : null}
-          </div>
-        </>
-      ) : null}
+    <aside className={styles.inspector} data-left={left} aria-label={`${node.title} 节点详情`}>
+      <header>
+        <div>
+          <span>{labels[node.kind]}</span>
+          <h2>{node.title}</h2>
+          {node.subtitle && <p>{node.subtitle}</p>}
+        </div>
+        <button
+          ref={closeButton}
+          type="button"
+          aria-label="关闭节点详情"
+          title="关闭 (Esc)"
+          onClick={onClose}
+        >
+          <X size={18} />
+        </button>
+      </header>
+      <div className={styles.body}>
+        {target && (
+          <Link
+            className={styles.explore}
+            href={node.preset ? { pathname: target.href, query: { preset: node.preset } } : target.href}
+          >
+            深入查看 {target.name}
+            <ArrowRight size={17} />
+          </Link>
+        )}
+        <p>{node.summary}</p>
+        {node.repeat && <p className={styles.repeat}>{node.repeat}</p>}
+        <Rows title="输入张量" items={node.inputs} />
+        <Rows title="输出张量" items={node.outputs} />
+        <Rows title="关键参数" items={node.parameters} />
+        {node.details.length > 0 && (
+          <section>
+            <h3>结构说明</h3>
+            <ul>
+              {node.details.map((detail, index) => (
+                <li key={index}>{detail}</li>
+              ))}
+            </ul>
+          </section>
+        )}
+        {node.sourceUrl && (
+          <a className={styles.source} href={node.sourceUrl} target="_blank" rel="noreferrer">
+            查看官方源码 <ArrowUpRight size={16} />
+          </a>
+        )}
+      </div>
     </aside>
   );
 }

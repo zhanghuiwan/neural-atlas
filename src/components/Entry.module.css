@@ -1,0 +1,161 @@
+.page,
+.lab {
+  width: min(94%, 1440px);
+  margin: 0 auto 64px;
+}
+.lab {
+  width: min(92%, 1200px);
+}
+.heading {
+  padding: 22px 0;
+}
+.heading nav,
+.actions,
+.title,
+.heading a,
+.actions button,
+.metrics,
+.metrics div,
+.related div,
+.related a {
+  display: flex;
+  align-items: center;
+}
+.heading nav,
+.metrics {
+  font-size: 13px;
+  color: var(--muted);
+  gap: 7px;
+}
+.heading nav span {
+  color: var(--ink);
+}
+.heading a,
+.related a {
+  color: inherit;
+  text-decoration: none;
+}
+.heading a:hover,
+.actions button:hover,
+.related a:hover {
+  color: var(--primary);
+}
+.title {
+  justify-content: space-between;
+  margin: 12px 0 9px;
+  gap: 10px;
+}
+.title h1 {
+  margin: 0;
+  letter-spacing: -0.04em;
+  font: 700 32px/1.2 var(--display);
+}
+.actions {
+  gap: 8px;
+  color: #384358;
+}
+.actions a,
+.actions button,
+.related a {
+  gap: 6px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  background: white;
+  border-radius: 9px;
+  height: 36px;
+  font-size: 13px;
+  font-weight: 550;
+  color: inherit;
+}
+.actions button[aria-pressed="true"] {
+  color: var(--primary);
+}
+.metrics {
+  margin: 0;
+  gap: 6px 0;
+  flex-wrap: wrap;
+}
+.metrics div:not(:last-child)::after {
+  content: "";
+  border-right: 1px solid #d5dae4;
+  height: 13px;
+  margin: 0 14px;
+}
+.metrics dd {
+  margin: 0 0 0 7px;
+  color: #364057;
+  font: 550 14px var(--display);
+}
+.sectionHeading {
+  font-size: 17px;
+  margin: 0 0 12px;
+}
+.related {
+  margin: 26px 0;
+}
+.related div {
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.related a {
+  gap: 12px;
+  font: 600 15px var(--display);
+  height: 44px;
+  padding: 0 15px;
+}
+.related span {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
+}
+@media (max-width: 760px) {
+  .page,
+  .lab {
+    width: var(--wrap);
+  }
+  .heading {
+    padding: 15px 0;
+  }
+  .heading nav {
+    font-size: 12px;
+  }
+  .title {
+    flex-wrap: wrap;
+  }
+  .title h1 {
+    font-size: 25px;
+  }
+  .actions {
+    gap: 5px;
+  }
+  .actions button {
+    padding: 0 8px;
+  }
+  .actions a {
+    padding: 0 8px;
+    font-size: 12px;
+    gap: 3px;
+  }
+  .actions span {
+    display: none;
+  }
+  .metrics,
+  .metrics dd {
+    font-size: 12px;
+  }
+  .metrics div:not(:last-child)::after {
+    margin: 0 7px;
+  }
+  .related a {
+    width: 100%;
+    height: auto;
+    min-height: 44px;
+  }
+  .related span,
+  .related svg {
+    flex: none;
+  }
+  .related svg {
+    margin-left: auto;
+  }
+}

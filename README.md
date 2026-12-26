@@ -1,108 +1,48 @@
-# Vision Architecture Visualizer
+# Neural Atlas · 神经网络图谱
 
-[中文](#中文) | [English](#english)
+[打开图谱库](https://zhanghuiwan.github.io/neural-atlas/) · [开发指南](docs/architecture-schema.md) · [版本记录](https://github.com/zhanghuiwan/neural-atlas/releases)
 
-## 中文
+从完整网络追踪特征流，打开模块查看内部结构，再用小矩阵逐步复算基础算子。每张图都可以独立访问。浏览器在本地完成计算和收藏，无需账号、后端或模型权重。
 
-交互式计算机视觉网络架构可视化平台。当前包含 YOLOv5 / YOLOv8 / YOLO11 / YOLO26、原始 DETR（ResNet-50）和 DEIMv2-X（DINOv3）。
+| 层级 | 条目 |
+| --- | --- |
+| 完整网络 | [YOLO 系列](https://zhanghuiwan.github.io/neural-atlas/models/yolo/) · [DETR](https://zhanghuiwan.github.io/neural-atlas/models/detr/) · [DEIMv2-X](https://zhanghuiwan.github.io/neural-atlas/models/deimv2/) |
+| 网络模块 | [SPPF](https://zhanghuiwan.github.io/neural-atlas/modules/sppf/) · [Transformer Encoder Layer](https://zhanghuiwan.github.io/neural-atlas/modules/encoder/) · [Multi-Head Attention](https://zhanghuiwan.github.io/neural-atlas/modules/attention/) |
+| 基础算子 | [Conv2d](https://zhanghuiwan.github.io/neural-atlas/operators/conv2d/) · [MaxPool2d](https://zhanghuiwan.github.io/neural-atlas/operators/maxpool/) · [Softmax](https://zhanghuiwan.github.io/neural-atlas/operators/softmax/) |
 
-### 在线地址
+## 怎么用
 
-https://zhanghuiwan.github.io/yolo-arch-visualizer/
+- 按 `/` 搜索。点击图谱上的节点或使用「查看节点」，检查输入、输出、参数和来源。滚轮缩放、拖动画布，按 Esc 收起详情。
+- 从 [DETR 编码器](https://zhanghuiwan.github.io/neural-atlas/models/detr/?node=encoder) 进入多头自注意力，再点 Softmax。把所有分数置零，看看四项概率如何变化。
+- 从 [YOLO 的 SPPF](https://zhanghuiwan.github.io/neural-atlas/models/yolo/?node=sppf) 进入池化节点。选中输出格子，查看输入窗口和最大值。需要核对层号时，切到「逐层展开」。
+- 「复制链接」保留所选网络节点和视图。算子中的数字是便于复算的教学示例，不会执行整网推理。目录缩略图用来区分结构，准确的连接与维度见详情。
 
-### 模型页面
+## 结构与依据
 
-- **YOLO**：多版本、多规模切换，模块展开、YAML 参数计算、版本对比。
-- **DETR**：原始 DETR 的 ResNet-50、Transformer Encoder–Decoder、Object Queries、Hungarian Matching。
-- **DEIMv2**：官方 DEIMv2-X DINOv3 分支，包含 DINOv3 + STA、F3/F4/F5、Hybrid Encoder、Top-K Query Selection、DEIM Decoder、DN Query 与训练损失。
+项目采用 Next.js 静态导出、TypeScript 与 React。统一目录生成路由和筛选项，图数据描述节点、连线与布局，渲染组件处理交互，算子实验复用独立数值函数。新增内容见[图谱开发指南](docs/architecture-schema.md)。
 
-### 统一展示规范
+- YOLO 支持 v5u、v8、11、26 的 n / s / m / l / x。总览和逐层视图共用同一份尺度计算。v5 使用 [Ultralytics 的 YOLOv5u 检测头](https://docs.ultralytics.com/models/yolov5/)。[SPPF 模块](https://github.com/ultralytics/ultralytics/blob/v8.3.0/ultralytics/nn/modules/block.py#L169-L188) 以 YOLO11n 为例。
+- [原始 DETR](https://github.com/facebookresearch/detr) 使用单尺度 ResNet-50、6 层编码器、6 层解码器和 100 个查询。训练匹配单独展示。
+- [DEIMv2-X 配置](https://github.com/Intellindust-AI-Lab/DEIMv2/blob/main/configs/deimv2/deimv2_dinov3_x_coco.yml) 采用 640×640 示例。DINOv3 和 STA 生成 F3/F4/F5，Hybrid Encoder 输出 P3/P4/P5。训练视图加入 DN Query、Matcher 和 DEIMCriterion。
 
-三个模型页面和首页使用统一设计语言：
+## 本地运行
 
-- 统一导航、页面标题、摘要指标、章节标题、卡片、颜色、圆角、边框、间距和字体。
-- 统一画布缩放、拖动、适屏、重置和节点点击交互。
-- 统一节点卡片、连线、图例、缩放工具栏和详情抽屉。
-- 模型结构、Tensor Shape、布局和主题配置彼此分离；不同模型保留各自真实结构。
+建议 Node.js 22 或 24。在仓库根目录执行以下命令。
 
-### 项目结构
-
-```text
-src/
-  app/
-    page.tsx                    首页
-    models/
-      yolo/                     YOLO 页面
-      detr/                     DETR 页面
-      deimv2/                   DEIMv2 页面
-  components/
-    architecture/               通用架构展示组件
-      ArchitectureCanvas.tsx    画布组合
-      ArchitectureViewport.tsx  画布视口
-      ArchitectureNodeCard.tsx  节点卡片
-      ArchitectureEdge.tsx      连线
-      ArchitectureLegend.tsx    图例
-      ArchitectureZoomControls.tsx 缩放工具栏
-      ArchitectureInspector.tsx 模块详情
-    ModelPageHeader.tsx         统一模型页头
-    ModelMetricStrip.tsx        统一指标条
-    ModelSectionHeading.tsx     统一章节标题
-    ModelNav.tsx                统一导航
-  lib/
-    architecture/
-      types.ts                  Graph / Node / Edge / Theme 类型
-      theme.ts                  全站默认架构主题
-      models/
-        detr.ts                 DETR 架构数据
-        deimv2.ts               DEIMv2-X 架构数据
-    models/registry.ts          首页模型目录
-  types/
-    architecture-viewport.d.ts  共享视口控制器类型
-public/
-  shared/
-    architecture-viewport.js    统一画布交互引擎
-  yolo11-arch/
-    app.js                      YOLO 专用结构渲染与交互
-    versions.js                 YOLO 版本数据
-```
-
-### 新增模型
-
-1. 在 `src/lib/architecture/models/` 创建模型 Graph 数据。
-2. 使用 `ArchitectureGraph` 描述 nodes、edges、layout、views 和 defaultSelection。
-3. 使用 `ArchitectureNode.visual` / `ArchitectureGraph.theme` 配置节点颜色、形状、尺寸表现和连线样式。
-4. 在 `src/app/models/<model>/` 新建页面，复用 `ModelNav`、`ModelPageHeader`、`ModelMetricStrip`、`ModelSectionHeading` 和 `ArchitectureCanvas`。
-5. 不要为新模型另写画布缩放、拖动、节点卡片、连线或详情抽屉。
-
-### DEIMv2 结构依据
-
-DEIMv2 页面以官方 `deimv2_dinov3_x_coco.yml` 为基准，输入示例为 640×640。架构图将 DINOv3 中间层特征与 STA 输出融合后标记为 F3/F4/F5；Hybrid Encoder 再输出 P3/P4/P5。训练视图单独展示 DN Query、Hungarian Matcher 和 DEIMCriterion。
-
-官方来源：
-- [DEIMv2 官方仓库](https://github.com/Intellindust-AI-Lab/DEIMv2)
-- [DEIMv2-X 配置](https://github.com/Intellindust-AI-Lab/DEIMv2/blob/main/configs/deimv2/deimv2_dinov3_x_coco.yml)
-- [DINOv3 + STA](https://github.com/Intellindust-AI-Lab/DEIMv2/blob/main/engine/backbone/dinov3_adapter.py)
-- [Hybrid Encoder](https://github.com/Intellindust-AI-Lab/DEIMv2/blob/main/engine/deim/hybrid_encoder.py)
-- [DEIM Decoder](https://github.com/Intellindust-AI-Lab/DEIMv2/blob/main/engine/deim/deim_decoder.py)
-
-### 本地运行与检查
-
-```bash
+```sh
 npm ci
 npm run dev
-npm run typecheck
+```
+
+提交前运行校验和静态构建。预览图由开发与构建脚本自动生成。静态产物在 `out/`，可用任意静态服务器托管。
+
+```sh
+npm run check
 npm run build
 ```
+
+推送到 main 时，GitHub Actions 先运行检查，再按当前仓库名构建并部署 GitHub Pages。其他子路径部署可设置 `NEXT_PUBLIC_BASE_PATH`。发布版本时更新 package.json 与锁文件，在 `docs/releases/vX.Y.Z.md` 写入说明，检查线上版本后再推送对应 Git 标签。
 
 ## English
 
-An interactive visualizer for computer-vision model architectures. It currently covers the YOLO family, the original DETR with ResNet-50, and DEIMv2-X with its DINOv3 backbone.
-
-All pages share one visual system and reusable architecture components. The shared viewport supports pointer-anchored wheel zoom, drag-to-pan, fit/reset, and click-to-inspect. Model graph data, layouts, and visual themes remain independent from the renderer.
-
-```bash
-npm ci
-npm run dev
-npm run typecheck
-npm run build
-```
+Neural Atlas is an interactive atlas of neural architectures. Follow a tensor through a full model, inspect a reusable module, or step through a small numerical example. All examples run locally in the browser. The [live site](https://zhanghuiwan.github.io/neural-atlas/) is in Chinese, with an English option for the detailed YOLO viewer.

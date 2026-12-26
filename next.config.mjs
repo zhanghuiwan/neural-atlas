@@ -4,6 +4,7 @@ const basePath = rawBasePath && rawBasePath !== "/" ? rawBasePath.replace(/\/$/,
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   output: "export",
+  env: { NEXT_PUBLIC_BASE_PATH: basePath },
   trailingSlash: true,
   images: {
     unoptimized: true,

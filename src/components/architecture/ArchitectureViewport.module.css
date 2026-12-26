@@ -1,1 +1,29 @@
-.viewport{position:relative;flex:1 1 auto;min-height:560px;overflow:hidden;cursor:grab;touch-action:none;user-select:none;overscroll-behavior:contain}.viewport:focus-visible{outline:3px solid var(--focus);outline-offset:-3px}.canvas{display:block;max-width:none;transform-origin:0 0}.canvas text{text-rendering:geometricPrecision;-webkit-font-smoothing:antialiased;user-select:none}.viewport.is-panning{cursor:grabbing}@media(max-width:760px){.viewport{min-height:430px;height:min(58vh,520px)}}
+.viewport {
+  position: relative;
+  height: 100%;
+  overflow: clip;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  overscroll-behavior: contain;
+  background-color: #fbfcff;
+  background-image: radial-gradient(#dbe1ec 0.85px, transparent 1px);
+  background-size: 18px 18px;
+}
+.viewport:focus-visible {
+  outline: 2px solid #315efb;
+  outline-offset: -2px;
+}
+.viewport:global(.is-panning) {
+  cursor: grabbing;
+}
+.canvas {
+  display: block;
+  max-width: none;
+  transform-origin: 0 0;
+}
+.canvas text {
+  text-rendering: geometricPrecision;
+  user-select: none;
+  pointer-events: none;
+}

@@ -1,7 +1,8 @@
 "use client";
 
-import { useCallback, useMemo, useRef, useState } from "react";
-import { ARCHITECTURE_NODE_SIZE, type ArchitectureGraph } from "../../lib/architecture/types";
+import { ChevronDown, ListTree } from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import type { ArchitectureGraph } from "../../lib/architecture/types";
 import { DEFAULT_ARCHITECTURE_THEME } from "../../lib/architecture/theme";
 import ArchitectureViewport from "./ArchitectureViewport";
 import ArchitectureNodeCard from "./ArchitectureNodeCard";
@@ -11,73 +12,173 @@ import ArchitectureZoomControls from "./ArchitectureZoomControls";
 import ArchitectureInspector from "./ArchitectureInspector";
 import styles from "./ArchitectureCanvas.module.css";
 
+type Mode = keyof ArchitectureGraph["views"];
+
 export default function ArchitectureCanvas({ graph }: { graph: ArchitectureGraph }) {
-  const initialSelection = graph.defaultSelection?.inference || graph.views.inference.nodeIds[0] || graph.nodes[0]?.id || "";
-  const [mode, setMode] = useState<"inference" | "training">("inference");
-  const [selected, setSelected] = useState(initialSelection);
-  const [detailOpen, setDetailOpen] = useState(false);
-  const [zoom, setZoom] = useState(0.45);
+  const [mode, setMode] = useState<Mode>("inference");
+  const [selected, setSelected] = useState("");
+  const [hovered, setHovered] = useState("");
+  const [drawerLeft, setDrawerLeft] = useState(false);
+  const [zoom, setZoom] = useState(1);
   const [controller, setController] = useState<ArchitectureViewportController | null>(null);
-  const controllerRef = useRef<ArchitectureViewportController | null>(null);
+  const trigger = useRef<SVGGElement | HTMLSelectElement | null>(null);
+  const stage = useRef<HTMLDivElement>(null);
   const view = graph.views[mode];
   const theme = graph.theme || DEFAULT_ARCHITECTURE_THEME;
-  const nodes = useMemo(() => graph.nodes.filter((node) => view.nodeIds.includes(node.id)), [graph.nodes, view.nodeIds]);
-  const edges = useMemo(() => graph.edges.filter((edge) => view.edgeIds.includes(edge.id)), [graph.edges, view.edgeIds]);
-  const layout = useMemo(() => Object.fromEntries(
-    Object.entries(graph.layout).map(([id, item]) => [id, { ...item, ...ARCHITECTURE_NODE_SIZE }]),
-  ), [graph.layout]);
-  const active = nodes.find((node) => node.id === selected) || nodes[0];
-  const markerId = `architecture-arrow-${graph.id.replace(/[^a-zA-Z0-9_-]/g, "-")}`;
+  const nodes = graph.nodes.filter((node) => view.nodeIds.includes(node.id));
+  const edges = graph.edges.filter((edge) => view.edgeIds.includes(edge.id));
+  const active = nodes.find((node) => node.id === selected);
+  const highlighted = hovered || active?.id;
+  const markerId = `arrow-${graph.id.replace(/[^a-zA-Z0-9_-]/g, "-")}`;
 
-  const handleController = useCallback((next: ArchitectureViewportController | null) => {
-    controllerRef.current = next;
-    setController(next);
-  }, []);
-  const handleZoomChange = useCallback((nextZoom: number) => setZoom(nextZoom), []);
-  const handleNodeSelect = useCallback((id: string) => { setSelected(id); setDetailOpen(true); }, []);
-  const shouldIgnoreClick = useCallback(() => Boolean(controllerRef.current?.consumeClickSuppression()), []);
-  const handleCanvasClick = useCallback((event: React.MouseEvent<SVGSVGElement>) => {
-    if (controllerRef.current?.consumeClickSuppression()) return;
-    const target = event.target as Element;
-    if (target.closest?.(".node-hit, .unit-card")) return;
-    setDetailOpen(false);
+  useEffect(() => {
+    function restore() {
+      const params = new URLSearchParams(window.location.search);
+      const next = graph.showModeSwitch && params.get("mode") === "training" ? "training" : "inference";
+      const node = params.get("node") || "";
+      setMode(next);
+      setSelected(graph.views[next].nodeIds.includes(node) ? node : "");
+      setDrawerLeft(false);
+    }
+    restore();
+    window.addEventListener("popstate", restore);
+    return () => window.removeEventListener("popstate", restore);
+  }, [graph]);
+
+  const update = useCallback((mode: Mode, node = "") => {
+    setMode(mode);
+    setSelected(node);
+    setHovered("");
+    const url = new URL(window.location.href);
+    if (mode === "training") url.searchParams.set("mode", mode);
+    else url.searchParams.delete("mode");
+    if (node) url.searchParams.set("node", node);
+    else url.searchParams.delete("node");
+    window.history.replaceState(null, "", url);
   }, []);
 
-  const changeMode = (nextMode: "inference" | "training") => {
-    setMode(nextMode);
-    setSelected(graph.defaultSelection?.[nextMode] || graph.views[nextMode].nodeIds[0] || graph.nodes[0]?.id || "");
-    setDetailOpen(false);
-  };
+  const close = useCallback(() => {
+    update(mode);
+    trigger.current?.focus({ preventScroll: true });
+  }, [mode, update]);
+
+  // A direct URL or the node picker can select a card outside a zoomed viewport.
+  useEffect(() => {
+    const element = stage.current?.querySelector<SVGGElement>('[data-node][aria-expanded="true"]');
+    if (!controller || !element || !stage.current) return;
+    const bounds = stage.current.getBoundingClientRect();
+    const card = element.getBoundingClientRect();
+    if (
+      card.left < bounds.left ||
+      card.right > bounds.right ||
+      card.top < bounds.top ||
+      card.bottom > bounds.bottom
+    ) {
+      setDrawerLeft(false);
+      const width = window.matchMedia("(max-width: 700px)").matches
+        ? bounds.width
+        : bounds.width - Math.min(442, bounds.width / 2);
+      controller.panBy(
+        bounds.x + (width - card.width) / 2 - card.x,
+        bounds.y + (bounds.height - card.height) / 2 - card.y,
+      );
+    } else {
+      setDrawerLeft(card.right > bounds.right - Math.min(442, bounds.width / 2));
+    }
+  }, [selected, controller]);
+
+  function open(id: string, element: SVGGElement | HTMLSelectElement) {
+    trigger.current = element;
+    update(mode, id);
+  }
 
   return (
-    <section className={styles.root}>
-      {graph.showModeSwitch ? (
-        <div className={styles.modeHeader}>
-          <div className="version-switch architecture-mode-switch" role="tablist" aria-label="架构视图">
-            <button className={`version-button${mode === "inference" ? " active" : ""}`} type="button" role="tab" aria-selected={mode === "inference"} onClick={() => changeMode("inference")}>前向推理</button>
-            <button className={`version-button${mode === "training" ? " active" : ""}`} type="button" role="tab" aria-selected={mode === "training"} onClick={() => changeMode("training")}>训练与匹配</button>
+    <section className={styles.panel} style={{ borderColor: theme.canvas?.border }}>
+      <div className={styles.toolbar}>
+        {graph.showModeSwitch && (
+          <div className={styles.mode} role="group" aria-label="架构视图">
+            {(["inference", "training"] as const).map((value) => (
+              <button key={value} type="button" aria-pressed={mode === value} onClick={() => update(value)}>
+                {graph.views[value].label}
+              </button>
+            ))}
           </div>
-        </div>
-      ) : null}
-      <div className={`diagram-panel ${styles.panel}`}>
-        <div className="diagram-toolbar">
-          <ArchitectureLegend theme={theme}/>
-          <ArchitectureZoomControls controller={controller} zoom={zoom}/>
-        </div>
-        <ArchitectureViewport width={view.canvas.width} height={view.canvas.height} initialZoom={0.45} fitOnMount={false}
-          label={`${graph.name} · ${view.label}`} onControllerReady={handleController}
-          onZoomChange={handleZoomChange} onCanvasClick={handleCanvasClick}>
-          <defs><marker id={markerId} markerWidth="9" markerHeight="9" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="oklch(0.560 0.026 220)"/></marker></defs>
-          <rect x="0" y="0" width={view.canvas.width} height={view.canvas.height} fill={theme.canvas?.background || "transparent"} pointerEvents="none"/>
-          <g>{edges.map((edge) => <ArchitectureEdge key={edge.id} edge={edge} layout={layout} theme={theme} markerId={markerId}/>)}</g>
-          <g>{nodes.map((node) => {
-            const nodeLayout = layout[node.id];
-            if (!nodeLayout) return null;
-            return <ArchitectureNodeCard key={node.id} node={node} layout={nodeLayout} theme={theme} selected={active?.id === node.id} onSelect={handleNodeSelect} shouldIgnoreClick={shouldIgnoreClick}/>;
-          })}</g>
-        </ArchitectureViewport>
-        <ArchitectureInspector node={active} open={detailOpen} onClose={() => setDetailOpen(false)}/>
+        )}
+        <label className={styles.select}>
+          <ListTree size={16} />
+          查看节点
+          <ChevronDown size={14} />
+          <select
+            aria-label="查看节点详情"
+            value={selected}
+            onChange={(event) => open(event.target.value, event.currentTarget)}
+          >
+            <option value="" disabled>
+              选择节点
+            </option>
+            {nodes.map((node) => (
+              <option key={node.id} value={node.id}>
+                {node.title}
+              </option>
+            ))}
+          </select>
+        </label>
+        <span className={styles.hint}>拖动画布平移，滚轮缩放，点击节点查看详情</span>
+        <ArchitectureZoomControls controller={controller} zoom={zoom} />
       </div>
+      <div className={styles.stage} ref={stage}>
+        <ArchitectureViewport
+          key={mode}
+          width={view.canvas.width}
+          height={view.canvas.height}
+          label={`${graph.name} · ${view.label}`}
+          onControllerReady={setController}
+          onZoomChange={setZoom}
+          onCanvasClick={() => {
+            if (active) close();
+          }}
+        >
+          <defs>
+            <marker id={markerId} markerWidth="6" markerHeight="6" refX="5.6" refY="3" orient="auto">
+              <path d="M0,0 L6,3 L0,6 L1.4,3 Z" fill="context-stroke" />
+            </marker>
+          </defs>
+          <rect
+            width={view.canvas.width}
+            height={view.canvas.height}
+            fill={theme.canvas?.background || "transparent"}
+            pointerEvents="none"
+          />
+          <g>
+            {edges.map((edge) => (
+              <ArchitectureEdge
+                key={edge.id}
+                edge={edge}
+                layout={graph.layout}
+                theme={theme}
+                markerId={markerId}
+                highlighted={edge.from === highlighted || edge.to === highlighted}
+              />
+            ))}
+          </g>
+          <g>
+            {nodes.map((node) => (
+              <ArchitectureNodeCard
+                key={node.id}
+                node={node}
+                layout={graph.layout[node.id]}
+                theme={theme}
+                selected={active?.id === node.id}
+                onSelect={open}
+                onHover={setHovered}
+                shouldIgnoreClick={() => !!controller?.consumeClickSuppression()}
+              />
+            ))}
+          </g>
+        </ArchitectureViewport>
+        {active && <ArchitectureInspector key={active.id} node={active} left={drawerLeft} onClose={close} />}
+      </div>
+      <ArchitectureLegend theme={theme} nodes={nodes} />
     </section>
   );
 }

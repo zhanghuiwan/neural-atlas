@@ -1,20 +1,42 @@
-import type { ArchitectureTheme } from "../../lib/architecture/types";
+import { Layers } from "lucide-react";
+import type { ArchitectureNode, ArchitectureTheme } from "../../lib/architecture/types";
+import styles from "./ArchitectureCanvas.module.css";
 
-const items = [
-  ["backbone", "Backbone", "#507b98"],
-  ["transformer", "Transformer", "#6685b4"],
-  ["embedding", "Query / Embedding", "#8c79b4"],
-  ["head", "Prediction Head", "#ad8a4c"],
-  ["training", "Training", "#b58b58"],
-  ["loss", "Loss", "#b66d68"],
+const groups = [
+  [["input", "operator", "preprocess"], "输入 / 运算"],
+  [["backbone"], "骨干网络"],
+  [["projection", "output"], "投影 / 输出"],
+  [["position", "embedding"], "位置 / 查询"],
+  [["transformer"], "Transformer"],
+  [["head"], "预测头"],
+  [["training", "loss"], "训练 / 损失"],
 ] as const;
 
-export default function ArchitectureLegend({ theme }: { theme: ArchitectureTheme }) {
+export default function ArchitectureLegend({
+  theme,
+  nodes,
+}: {
+  theme: ArchitectureTheme;
+  nodes: ArchitectureNode[];
+}) {
   return (
-    <div className="legend" aria-label="架构模块图例">
-      {items.map(([kind, label, fallback]) => {
-        const color = theme.node?.kinds?.[kind]?.accent || theme.node?.kinds?.[kind]?.stroke || fallback;
-        return <span key={kind}><i className="legend-dot" style={{ background: color }} /><span>{label}</span></span>;
+    <div className={styles.legend} aria-label="节点图例">
+      {nodes.some((node) => node.explore) && (
+        <span>
+          <Layers size={15} color="#315efb" />
+          可深入查看
+        </span>
+      )}
+      {groups.map(([kinds, label]) => {
+        const kind = kinds.find((k) => nodes.some((node) => node.kind === k));
+        if (!kind) return null;
+        const color = theme.node?.kinds?.[kind];
+        return (
+          <span key={kind}>
+            <i style={{ background: color?.fill, borderColor: color?.stroke }} />
+            {label}
+          </span>
+        );
       })}
     </div>
   );

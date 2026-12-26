@@ -1,55 +1,56 @@
-# 通用网络架构描述规范
+# 图谱开发指南
 
-项目采用模型数据、视觉主题、通用展示组件和视口交互引擎分离的方式组织网络结构。
+## 入口与依赖方向
 
-## 目录职责
-- `src/lib/architecture/types.ts`：Node、Edge、Tensor、Layout、View、Theme、defaultSelection 类型。
-- `src/lib/architecture/theme.ts`：全站统一的 YOLO 蓝灰 / 青绿 / 暖黄配色基准。
-- `src/lib/architecture/models/`：各模型独立的架构数据。
-- `src/components/architecture/`：可复用的画布、节点、连线、图例、缩放工具栏和详情抽屉。
-- `src/components/ModelPageHeader.tsx`：统一模型页头。
-- `src/components/ModelMetricStrip.tsx`：统一模型指标摘要。
-- `src/components/ModelSectionHeading.tsx`：统一架构章节标题。
-- `public/shared/architecture-viewport.js`：统一缩放、平移、适屏、重置、ResizeObserver 和页面可见性恢复。YOLO 与 React 模型页共用。
-- `public/yolo11-arch/`：保留 YOLO 版本数据和专用结构生成/解释逻辑。
+1. 在 `src/lib/catalog.ts` 登记条目。全局唯一的 slug 用于收藏、关系与路由。kind 取 models、modules 或 operators，决定所属层级。name、description、keywords 构成搜索文本，source 指向示例所依据的源码或文档。metrics 写与示例对应的参数。
+2. `src/app/[kind]/[slug]/page.tsx` 在构建时为目录中的每一项生成静态页面。布局、导航、收藏、官方参考和关联条目由公共模板负责。不要在目录中导入模型图或实验组件，以免首页下载全部内容。
+3. `scripts/previews.tsx` 在开发和构建前输出每个条目的 SVG 缩略图。可添加专用示意图，没有专用图时使用通用特征图。不要提交生成目录。
+4. 应用内导航用 Next Link 和站内路径。直接引用 public 资源时使用 `src/lib/site.ts` 中的 basePath。不要在组件中写死仓库名或服务器域名。
 
-## ArchitectureGraph
-- **Node**：算子、模块、阶段或训练组件，包含标题、说明、输入输出 Shape、参数、来源链接和可选 visual 覆盖。
-- **Edge**：节点间的数据、位置编码或训练监督关系，可配置方向锚点、颜色、宽度、虚线和透明度。
-- **Layout**：节点在画布上的 x/y/width/height，与模型语义分离。
-- **View**：同一模型的不同视角，例如前向推理、训练与匹配。
-- **Theme**：画布背景、默认节点样式、按节点类型覆盖的颜色，以及不同连线类型的样式。
-- **defaultSelection**：进入不同视图时默认选中的节点 ID。
+## 新增模块
 
-## 可复用展示组件
-- `ArchitectureCanvas`：组合模式切换、画布、工具栏和详情抽屉。
-- `ArchitectureViewport`：挂载共享视口控制器，提供滚轮缩放、拖动平移、适屏和重置。
-- `ArchitectureNodeCard`：标准、紧凑、阶段和堆叠节点卡片；支持圆角矩形、矩形和胶囊形。
-- `ArchitectureEdge`：通用贝塞尔连线、方向箭头和标签。
-- `ArchitectureLegend`：按模型主题显示节点图例。
-- `ArchitectureZoomControls`：统一缩放滑块、预设比例、适屏和重置。
-- `ArchitectureInspector`：统一模块详情抽屉，展示输入输出 Tensor、参数、结构说明和源码链接。
+最小示例放在 `src/lib/architecture/modules/`。这里展示一个单视图的 Softmax 示例，节点跳转到已有算子。
 
-## 当前模型结构约束
-- YOLO：保留原有多版本、多规模、YAML 计算、模块展开与版本对比。
-- DETR：原始 DETR 单尺度 ResNet-50 + Transformer Encoder–Decoder + Object Queries + Hungarian Matching。
-- DEIMv2-X：DINOv3 ViT-S/16+ 中间层 [5,8,11] 与 STA 空间分支融合，输出 F3/F4/F5；Hybrid Encoder 只对 P5 使用一层 Transformer Encoder，再执行 sum-fusion FPN/PAN；多尺度 Memory Top-K 选择 300 个 Query；六层 DEIM Decoder。
-- DEIMv2 训练视图额外展示 GT、DN Query、Hungarian Matcher、DEIMCriterion。DN Query 数量取决于 batch 内 GT 数，不能简单标注成固定 100 条。
+```ts
+import { createModuleGraph } from "./createModuleGraph";
 
-## 新增模型
-1. 在 `src/lib/architecture/models/` 创建模型定义。
-2. 使用 `ArchitectureGraph` 描述节点、连接、布局和视图。
-3. 为节点补充输入输出 Shape、重复次数、参数和解释。
-4. 按需设置 `ArchitectureGraph.theme` 或 `ArchitectureNode.visual`。
-5. 页面复用统一页面组件和 `ArchitectureCanvas`。
-6. 检查 Edge 引用、Layout 覆盖、View 节点集合和默认选中节点。
-7. 执行 typecheck 与 build。
+export const example = createModuleGraph({
+  id: "example", name: "分类概率", family: "Classification",
+  description: "将四个类别分数转为概率。", defaultSelection: "prob",
+  canvas: { width: 570, height: 150 },
+  layout: { scores: [24, 29], prob: [326, 29] },
+  nodes: [
+    { id: "scores", kind: "input", title: "Logits", summary: "分类分数。",
+      outputs: [{ name: "scores", shape: ["B", 4] }], details: ["B 是批大小。"] },
+    { id: "prob", kind: "operator", title: "Softmax", summary: "沿类别维归一化。",
+      inputs: [{ name: "scores", shape: ["B", 4] }],
+      outputs: [{ name: "p", shape: ["B", 4] }], details: ["每行概率和为 1。"],
+      explore: "softmax" },
+  ],
+  edges: [{ id: "normalize", from: "scores", to: "prob" }],
+});
+```
 
-## 约束
-- 模型定义不直接生成 SVG，也不依赖 React。
-- 通用渲染组件不应包含 YOLO、DETR、DEIMv2 等模型专属判断。
-- 所有模型必须共享同一套视口交互控制器。
-- 同名模块不代表实现完全相同，必须保留模型特有差异。
-- 重复层可折叠显示，但必须说明重复次数和单层内部结构。
-- 推理前向与训练监督流程分开建模。
-- 数据来源优先使用论文、官方代码和官方配置，并提供链接。
+在 `src/lib/architecture/registry.ts` 的 graphs 以目录 slug 为键注册。单视图函数自动生成两个相同的 view，不显示训练切换。节点默认大小 220×92。explore 是下一层的目录 slug，页面据此自动生成关联条目和反向入口。需要预设时加 preset，如 sppf 或 pointwise。
+
+## 新增整网
+
+在 `src/lib/architecture/models/` 实现 ArchitectureGraph 并注册。可参考 detr.ts。结构定义见 `src/lib/architecture/types.ts`。
+
+- nodes 记录 id、kind、section、summary、details、输入输出张量和参数。sourceUrl 尽量精确到实现或配置行。确定模型变体和输入尺寸后再写形状。
+- edges 默认从右侧连到左侧。可设置 fromSide / toSide 选择端口，用 path 数组提供折点避让。layout 与节点语义分离，允许不同视图的互斥节点复用位置。
+- views 分别列出推理和训练的 nodeIds、edgeIds 和画布尺寸。showModeSwitch 控制切换。训练专属节点设为 training。推理视图内不能出现这些节点。
+- 全站默认主题在 theme.ts。用 graph.theme 或 node.visual 覆盖，不在共用渲染组件中判断网络名。
+- 交互由 `src/components/architecture/` 和 `public/shared/architecture-viewport.js` 负责。链接可带 `?mode=training&node=criterion`。共享视口在切换时必须销毁监听器并断开观察器。
+
+### YOLO 兼容层
+
+`public/yolo11-arch/versions.js` 保存版本数据和独立的 resolveLayers 计算。app.js 把已缩放的数据交给 YoloViewer，models/yolo.ts 生成阶段总览。逐层展开继续使用原有的结构图与 YAML 解释器，支持 `?version=v26&scale=x&view=layers&node=9`。通过 mount 和 unmount 管理路由切换生命周期。增加新版本时检查阶段边界和所有规模。
+
+## 新增算子
+
+将纯计算写在 `src/lib/operators/`，用 node:test 编写边界和已知结果测试。交互组件放入 `src/components/operators/`，在动态路由的 labs 中注册。滑动窗口类实验可复用 WindowLab。注明示例矩阵、步长、填充和简化条件。展示溢出、并列最大值等情形时保持与公式一致。
+
+## 提交检查
+
+运行 `npm run check` 和 `npm run build`。自动检查覆盖脚本语法、类型、节点和边引用、布局越界与重叠、训练隔离、条目链接、YOLO 配置以及数值计算。手动检查桌面和手机宽度下的浏览、缩放、抽屉、返回和直接打开链接。子路径部署时，可运行 `NEXT_PUBLIC_BASE_PATH=/neural-atlas npm run build` 并将 out 映射到同名子路径。

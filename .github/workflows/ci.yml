@@ -1,9 +1,7 @@
-name: Validate architecture visualizer
+name: Validate Neural Atlas
 on:
-  push:
-    branches: ["main"]
   pull_request:
-    branches: ["main"]
+    branches: [main]
   workflow_dispatch:
 permissions:
   contents: read
@@ -17,14 +15,5 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - name: Check browser scripts
-        run: |
-          node --check public/shared/architecture-viewport.js
-          node --check public/yolo11-arch/versions.js
-          node --check public/yolo11-arch/app.js
-      - name: Type check
-        run: npm run typecheck
-      - name: Build static site
-        run: |
-          echo "NEXT_PUBLIC_BASE_PATH=/yolo-arch-visualizer" >> "$GITHUB_ENV"
-          npm run build
+      - run: npm run check
+      - run: NEXT_PUBLIC_BASE_PATH="/${GITHUB_REPOSITORY#*/}" npm run build

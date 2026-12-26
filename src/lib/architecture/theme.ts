@@ -1,91 +1,49 @@
-import type { ArchitectureTheme } from "./types";
+import type { ArchitectureNodeVisual, ArchitectureTheme } from "./types";
 
-/**
- * 全站架构图唯一颜色规范。
- * 色值与 YOLO 的节点填充色保持一致，DETR / DEIMv2 按模块语义映射到同一调色板。
- */
+const color = (fill: string, stroke: string, accent: string): ArchitectureNodeVisual => ({
+  fill,
+  stroke,
+  accent,
+});
+
+const neutral = color("#ffffff", "#c4cedf", "#627086");
+const features = color("#eaf1ff", "#94b2fa", "#3464cd");
+const projection = color("#e4f8f5", "#76c9bb", "#087b70");
+const position = color("#f5eeff", "#bd9aef", "#784bb5");
+const transformer = color("#eeedff", "#a69eee", "#5546c3");
+const head = color("#fff4dd", "#ecc379", "#9b6100");
+const training = color("#ffeded", "#ec9ca6", "#b13446");
+
 export const DEFAULT_ARCHITECTURE_THEME: ArchitectureTheme = {
-  canvas: {
-    background: "oklch(0.990 0.003 220)",
-    border: "oklch(0.752 0.024 220)",
-  },
+  canvas: { background: "transparent", border: "#e1e6ef" },
   node: {
     default: {
-      fill: "#ffffff",
-      stroke: "oklch(0.610 0.034 220)",
-      selectedStroke: "oklch(0.410 0.120 232)",
-      textColor: "oklch(0.195 0.020 230)",
-      mutedTextColor: "oklch(0.455 0.022 230)",
-      radius: 8,
+      ...neutral,
+      selectedStroke: "#315efb",
+      textColor: "#161b26",
+      mutedTextColor: "#4c5b72",
+      radius: 10,
       showOutput: true,
     },
     kinds: {
-      input: {
-        fill: "oklch(0.964 0.006 220)",
-        stroke: "oklch(0.752 0.024 220)",
-        accent: "oklch(0.560 0.026 220)",
-      },
-      preprocess: {
-        fill: "oklch(0.968 0.018 86)",
-        stroke: "oklch(0.752 0.024 220)",
-        accent: "oklch(0.470 0.092 82)",
-      },
-      backbone: {
-        fill: "oklch(0.855 0.074 224)",
-        stroke: "oklch(0.752 0.024 220)",
-        accent: "oklch(0.855 0.074 224)",
-      },
-      projection: {
-        fill: "oklch(0.858 0.070 150)",
-        stroke: "oklch(0.752 0.024 220)",
-        accent: "oklch(0.858 0.070 150)",
-      },
-      operator: {
-        fill: "oklch(0.964 0.006 220)",
-        stroke: "oklch(0.752 0.024 220)",
-        accent: "oklch(0.560 0.026 220)",
-      },
-      position: {
-        fill: "oklch(0.872 0.050 306)",
-        stroke: "oklch(0.752 0.024 220)",
-        accent: "oklch(0.872 0.050 306)",
-      },
-      transformer: {
-        fill: "oklch(0.840 0.064 242)",
-        stroke: "oklch(0.752 0.024 220)",
-        accent: "oklch(0.840 0.064 242)",
-      },
-      embedding: {
-        fill: "oklch(0.872 0.050 306)",
-        stroke: "oklch(0.752 0.024 220)",
-        accent: "oklch(0.872 0.050 306)",
-      },
-      head: {
-        fill: "oklch(0.875 0.088 92)",
-        stroke: "oklch(0.752 0.024 220)",
-        accent: "oklch(0.875 0.088 92)",
-      },
-      output: {
-        fill: "oklch(0.858 0.070 150)",
-        stroke: "oklch(0.752 0.024 220)",
-        accent: "oklch(0.858 0.070 150)",
-      },
-      training: {
-        fill: "oklch(0.908 0.070 88)",
-        stroke: "oklch(0.752 0.024 220)",
-        accent: "oklch(0.908 0.070 88)",
-      },
-      loss: {
-        fill: "oklch(0.870 0.090 82)",
-        stroke: "oklch(0.752 0.024 220)",
-        accent: "oklch(0.870 0.090 82)",
-      },
+      input: neutral,
+      preprocess: neutral,
+      operator: neutral,
+      backbone: features,
+      projection,
+      position,
+      embedding: position,
+      transformer,
+      head,
+      output: projection,
+      training,
+      loss: training,
     },
   },
   edge: {
-    data: { stroke: "oklch(0.560 0.026 220)", width: 1.8 },
-    position: { stroke: "oklch(0.510 0.104 76)", width: 1.8, dashArray: "7 5" },
-    training: { stroke: "oklch(0.510 0.104 76)", width: 1.8, dashArray: "7 5" },
-    auxiliary: { stroke: "oklch(0.455 0.090 190)", width: 1.6, dashArray: "3 5" },
+    data: { stroke: "#8797b1", width: 2 },
+    position: { stroke: "#9875d1", width: 2, dashArray: "6 4" },
+    training: { stroke: "#cb677b", width: 2, dashArray: "6 4" },
+    auxiliary: { stroke: "#37a299", width: 2, dashArray: "3 4" },
   },
 };

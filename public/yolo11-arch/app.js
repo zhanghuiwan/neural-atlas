@@ -2,7 +2,7 @@
   "use strict";
   let activeCleanup = null;
 
-  function mountYoloArchitecture() {
+  function mountYoloArchitecture(update) {
     if (!document.querySelector("#diagramScroll")) return null;
     const lifecycleAbort = new AbortController();
 // ===== 多版本数据从 versions.js 加载（必须在 app.js 之前加载）=====
@@ -128,6 +128,9 @@ function currentVersion() {
 function currentScales() {
   return currentVersion().scales;
 }
+function modelName(scale) {
+  return currentVersion().name + scale + (state.versionKey === "v5" ? "u" : "");
+}
 function currentScale() {
   return currentScales()[state.modelKey];
 }
@@ -161,9 +164,6 @@ function getNodePos(id) {
 function getDetectX() {
   return currentVersion().detectX;
 }
-function getLayerDefs() {
-  return currentVersion().layerDefs;
-}
 // 兼容旧引用：直接调用 currentXxx() 获取当前版本/规模下的值
 
 let state = {
@@ -176,7 +176,7 @@ let state = {
   selectedId: 2,
   expandedId: null,
   detailOpen: false,
-  viewMode: "diagram", // "diagram" | "compare"
+  viewMode: "overview",
   // 抽屉导航栈：栈顶 = 当前显示的内容
   // 每个元素形如：
   //   { kind: "layer", id, layer }
@@ -201,6 +201,9 @@ function restoreFocus(key, fallback = diagramScroll) {
   next?.focus({ preventScroll: true });
 }
 
+const root = document.querySelector(".yolo");
+const links = JSON.parse(root.dataset.links);
+const layerSelect = root.querySelector("#layerSelect");
 const modelSwitch = document.querySelector("#modelSwitch");
 const languageSwitch = document.querySelector("#languageSwitch");
 const diagram = document.querySelector("#diagram");
@@ -212,94 +215,8 @@ const zoomRange = document.querySelector("#zoomRange");
 const zoomReadout = document.querySelector("#zoomReadout");
 const diagramScroll = document.querySelector("#diagramScroll");
 
-function makeDivisible(value, divisor = 8) {
-  return Math.ceil(value / divisor) * divisor;
-}
-
-function scaledChannels(baseChannels, model) {
-  return makeDivisible(Math.min(baseChannels, model.maxChannels) * model.width, 8);
-}
-
-function scaledRepeats(repeat, model) {
-  return repeat > 1 ? Math.max(Math.round(repeat * model.depth), 1) : repeat;
-}
-
-function stageInfo(stage) {
-  if (stage === "P3/P4/P5") return { size: [80, 40, 20], stride: [8, 16, 32] };
-  const match = stage.match(/P(\d)\/(\d+)/);
-  const stride = match ? Number(match[2]) : 1;
-  const size = Math.round(currentInputSize() / stride);
-  return { size, stride };
-}
-
-function shapeText(size, channels) {
-  if (Array.isArray(channels)) return channels.map((c, i) => `${size[i]}×${size[i]}×${c}`).join(" / ");
-  return `${size}×${size}×${channels}`;
-}
-
 function resolveLayers(modelKey) {
-  const model = currentScales()[modelKey];
-  const layerDefs = getLayerDefs();
-  const resolved = [];
-
-  layerDefs.forEach((layer) => {
-    const prev = resolved[layer.id - 1];
-    const info = stageInfo(layer.stage);
-    let channels;
-    let inputChannels;
-    let inputShape;
-
-    if (layer.module === "Detect") {
-      const inputs = layer.from.map((id) => resolved[id]);
-      channels = inputs.map((item) => item.channels);
-      inputChannels = channels.join(" / ");
-      inputShape = inputs.map((item) => item.outShape).join(" / ");
-    } else if (layer.module === "Concat") {
-      const inputs = layer.from.map((ref) => resolved[ref === -1 ? layer.id - 1 : ref]);
-      channels = inputs.reduce((sum, item) => sum + item.channels, 0);
-      inputChannels = inputs.map((item) => item.channels).join(" + ");
-      inputShape = inputs.map((item) => item.outShape).join(" + ");
-    } else if (layer.module === "Upsample") {
-      channels = prev.channels;
-      inputChannels = prev.channels;
-      inputShape = prev.outShape;
-    } else {
-      channels = scaledChannels(layer.args[0], model);
-      inputChannels = prev ? prev.channels : 3;
-      inputShape = prev ? prev.outShape : `${currentInputSize()}×${currentInputSize()}×3`;
-    }
-
-    let c3kEnabled = null;
-    let c3kSource = "";
-    if (layer.module === "C3k2") {
-      const yamlC3k = Boolean(layer.args[1]);
-      const scaleForcesC3k = ["m", "l", "x"].includes(modelKey);
-      c3kEnabled = yamlC3k || scaleForcesC3k;
-      c3kSource = yamlC3k ? "YAML=True" : scaleForcesC3k ? "scale=m/l/x" : "YAML=False";
-    }
-
-    const outShape =
-      layer.module === "Detect"
-        ? `P3/P4/P5 → ${(currentRegMax() * 4) + currentNc()} logits/anchor`
-        : shapeText(info.size, channels);
-
-    resolved.push({
-      ...layer,
-      channels,
-      inputChannels,
-      inputShape,
-      outShape,
-      outSize: info.size,
-      stride: info.stride,
-      repeats: scaledRepeats(layer.repeat, model),
-      c3kEnabled,
-      c3kSource,
-      x: getNodePos(layer.id)[0],
-      y: getNodePos(layer.id)[1],
-    });
-  });
-
-  return resolved;
+  return SHARED.resolveLayers(currentVersion(), modelKey);
 }
 
 function isInlineExpandable(layer) {
@@ -581,8 +498,7 @@ function nodeMetaLine(layer) {
 }
 
 function renderStaticText() {
-  document.documentElement.lang = htmlLang();
-  document.title = t("meta.title");
+  root.lang = htmlLang();
   document.querySelectorAll("[data-i18n]").forEach((element) => {
     element.textContent = t(element.dataset.i18n);
   });
@@ -640,8 +556,8 @@ function renderModelSwitch() {
     button.textContent = key;
     button.dataset.focusKey = `model-${key}`;
     button.setAttribute("aria-pressed", String(key === state.modelKey));
-    button.title = `${currentVersion().name}${key} · ${model.params} params · ${model.gflops} GFLOPs`;
-    button.setAttribute("aria-label", state.lang === "en" ? `Choose ${currentVersion().name}${key}` : `选择 ${currentVersion().name}${key}`);
+    button.title = `${modelName(key)} · ${model.params} params · ${model.gflops} GFLOPs`;
+    button.setAttribute("aria-label", state.lang === "en" ? `Choose ${modelName(key)}` : `选择 ${modelName(key)}`);
     button.addEventListener("click", () => {
       state.modelKey = key;
       state.expandedId = null;
@@ -1778,7 +1694,7 @@ function renderChannelExplanation(layers, layer) {
     if (hasScaledOutputChannels(layer)) {
       const base = layer.args[0];
       const model = currentScale();
-      return t("channels.scaledOutput", { base, model: `${currentVersion().name}${state.modelKey}`, width: model.width, channels: layer.channels });
+      return t("channels.scaledOutput", { base, model: `${modelName(state.modelKey)}`, width: model.width, channels: layer.channels });
     }
     if (layer.module === "Concat") return t("channels.concatOutput", { input: layer.inputChannels, channels: layer.channels });
     if (layer.module === "Upsample") return t("channels.upsampleOutput", { channels: layer.channels });
@@ -1958,6 +1874,18 @@ function applyTransform() {
 }
 
 function renderDetail() {
+  const url = new URL(location.href);
+  const params = { version: state.versionKey !== "v11" ? state.versionKey : "",
+    scale: state.modelKey !== "n" ? state.modelKey : "",
+    view: state.viewMode === "layers" ? "layers" : "" };
+  if (state.viewMode === "layers") params.node = state.detailOpen ? String(state.selectedId) : "";
+  for (const [key,value] of Object.entries(params)) {
+    if (value) url.searchParams.set(key,value);
+    else url.searchParams.delete(key);
+  }
+  if (url.href !== location.href) history.replaceState(null, "", url);
+  layerSelect.value = params.node;
+  detailPanel.scrollTop = 0;
   const hadFocus = detailPanel.contains(document.activeElement);
   const wasOpen = detailPanel.classList.contains("is-open");
   const focusKey = focusKeyWithin(detailPanel);
@@ -2030,7 +1958,12 @@ function renderDetailBreadcrumb(top) {
 
 function renderLayerDetailBody(layer) {
   const layers = resolveLayers(state.modelKey);
+  const target = links[layer.module];
+  const label = layer.module === "SPPF"
+    ? (state.lang === "en" ? "Explore SPPF (YOLO11n)" : "查看 SPPF 结构（YOLO11n 示例）")
+    : (state.lang === "en" ? "Explore Conv2d" : "进入 Conv2d 卷积实验");
   detailBody.innerHTML = `
+    ${target ? `<a class="explore" href="${escapeHtml(target)}">${label} →</a>` : ""}
     <p class="detail-summary">${escapeHtml(pickLang(getModuleDetails(layer.module) || t("detail.noDescription")))}</p>
     ${renderKeyGrid(layer)}
     <section class="detail-section">
@@ -2163,6 +2096,19 @@ function renderSubmoduleDetailBody(item) {
   }
 }
 
+function revealLayer() {
+  const selected = diagram.querySelector(".node-hit.is-selected");
+  if (!selected) return;
+  const node = selected.getBoundingClientRect();
+  const viewport = diagramScroll.getBoundingClientRect();
+  const docked = window.matchMedia("(min-width: 761px)").matches;
+  const left = detailPanel.classList.contains("is-left");
+  const available = viewport.width - (docked ? detailPanel.offsetWidth : 0);
+  const x = viewport.x + (left ? viewport.width - available : 0) + available / 2;
+  const y = viewport.y + Math.min(viewport.height / 2, node.height / 2 + 24);
+  ensureArchitectureViewport().panBy(x - node.x - node.width / 2, y - node.y - node.height / 2);
+}
+
 function selectLayer(id) {
   const layers = resolveLayers(state.modelKey);
   const layer = layers.find((item) => item.id === id);
@@ -2173,6 +2119,7 @@ function selectLayer(id) {
   state.detailStack = [{ kind: "layer", id, layer }];
   renderDiagram();
   renderDetail();
+  revealLayer();
 }
 
 // 抽屉导航：进入子模块（push 一项到栈顶）
@@ -2266,18 +2213,21 @@ function fitDiagram() {
 
 function bindZoom() {
   ensureArchitectureViewport();
-  document.querySelector("#zoomOut").addEventListener("click", () => updateZoom(state.zoom - 0.12));
-  document.querySelector("#zoomIn").addEventListener("click", () => updateZoom(state.zoom + 0.12));
-  document.querySelector("#zoomReset").addEventListener("click", () => updateZoom(0.45, true));
-  document.querySelector("#zoomFit").addEventListener("click", fitDiagram);
+  const listen = (element, type, handler) => element.addEventListener(type, handler, { signal: lifecycleAbort.signal });
+  listen(document.querySelector("#zoomOut"), "click", () => updateZoom(state.zoom - 0.12));
+  listen(document.querySelector("#zoomIn"), "click", () => updateZoom(state.zoom + 0.12));
+  listen(document.querySelector("#zoomReset"), "click", () => resetView());
+  listen(document.querySelector("#zoomFit"), "click", fitDiagram);
   document.querySelectorAll("[data-zoom]").forEach((button) => {
-    button.addEventListener("click", () => updateZoom(Number(button.dataset.zoom), true));
+    listen(button, "click", () => updateZoom(Number(button.dataset.zoom), true));
   });
-  zoomRange.addEventListener("input", (event) => updateZoom(Number(event.target.value) / 100));
+  listen(zoomRange, "input", (event) => updateZoom(Number(event.target.value) / 100));
   document.addEventListener("keydown", (event) => {
-    if (event.target.closest?.('[role="dialog"]')) return;
+    if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) return;
+    if (event.target.closest?.('dialog, [role="dialog"], select')) return;
     if (event.target.tagName === "INPUT" || event.target.tagName === "TEXTAREA") return;
-    if (event.key === "0") { event.preventDefault(); updateZoom(0.45, true); }
+    if (state.viewMode !== "layers") return;
+    if (event.key === "0") { event.preventDefault(); resetView(); }
     else if (event.key === "f" || event.key === "F") { event.preventDefault(); fitDiagram(); }
     else if (event.key === "+" || event.key === "=") { event.preventDefault(); updateZoom(state.zoom + 0.12); }
     else if (event.key === "-") { event.preventDefault(); updateZoom(state.zoom - 0.12); }
@@ -2311,7 +2261,7 @@ function bindDrawer() {
   detailPanel.addEventListener("click", (event) => event.stopPropagation());
   document.addEventListener("click", (event) => {
     if (!state.detailOpen) return;
-    if (detailPanel.contains(event.target)) return;
+    if (!root.contains(event.target) || detailPanel.contains(event.target)) return;
     if (event.target.closest?.(".node-hit")) return;
     if (event.target.closest?.(".unit-card")) return;
     closeDetailDrawer();
@@ -2625,7 +2575,8 @@ function bindVersionSwitch() {
   // 版本切换器在 renderVersionSwitch() 中绑定，这里无需额外事件
   // 但监听键盘 1/2/3/4 快速切换版本
   document.addEventListener("keydown", (event) => {
-    if (event.target.closest?.('[role="dialog"]')) return;
+    if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) return;
+    if (event.target.closest?.('dialog, [role="dialog"], select')) return;
     if (event.target.tagName === "INPUT" || event.target.tagName === "TEXTAREA") return;
     const versionKeys = ["v5", "v8", "v11", "v26"];
     const num = parseInt(event.key, 10);
@@ -2649,7 +2600,14 @@ function render() {
   renderLanguageSwitch();
   renderVersionSwitch();
   renderModelSwitch();
-  renderDiagram();
+  const { yamlUrl, nc, regMax, end2end } = currentVersion();
+  const layers = resolveLayers(state.modelKey);
+  update({ name: modelName(state.modelKey), layers, yamlUrl, nc, regMax, end2end }, state.viewMode === "layers");
+  const prompt = new Option(state.lang === "en" ? "Inspect layer" : "查看节点", "");
+  prompt.disabled = true;
+  layerSelect.replaceChildren(prompt, ...layers
+    .map(layer => new Option(`${layer.id} · ${layer.module}`, String(layer.id))));
+  if (state.viewMode === "layers") renderDiagram();
   renderDetail();
   if (referenceModal()?.classList.contains("is-open")) renderReferenceModal();
   if (compareModal()?.classList.contains("is-open")) renderCompareModal();
@@ -2661,19 +2619,54 @@ bindDrawer();
 bindReferenceModal();
 bindCompareModal();
 bindVersionSwitch();
-render();
-const initialFitFrame = window.requestAnimationFrame(() => {
-  if (!diagramScroll?.isConnected) return;
-  const controller = ensureArchitectureViewport();
-  controller.zoomTo(0.45, true);
-  controller.panBy(
-    Math.max(0, (diagramScroll.clientWidth - currentCanvasWidth * 0.45) / 2),
-    Math.max(0, (diagramScroll.clientHeight - currentCanvasHeight * 0.45) / 2),
-  );
-  zoomRange.value = "45";
-  zoomReadout.textContent = "45%";
-  updateActiveZoomPreset();
+layerSelect.addEventListener("change", () => selectLayer(Number(layerSelect.value)), {signal:lifecycleAbort.signal});
+
+function restoreView() {
+  const params = new URLSearchParams(location.search);
+  const version = params.get("version"), scale = params.get("scale"), id = params.get("node");
+  state.versionKey = version && Object.hasOwn(VERSIONS, version) ? version : "v11";
+  state.modelKey = scale && Object.hasOwn(currentScales(), scale) ? scale : "n";
+  const layer = resolveLayers(state.modelKey).find(item => String(item.id) === id);
+  state.viewMode = params.get("view") === "layers" || layer ? "layers" : "overview";
+  state.selectedId = layer?.id ?? 2;
+  state.detailOpen = !!layer;
+  state.detailStack = [];
+  state.expandedId = layer && isInlineExpandable(layer) ? layer.id : null;
+  render();
+}
+let resetFrame;
+function queueReset() {
+  window.cancelAnimationFrame(resetFrame);
+  resetFrame = window.requestAnimationFrame(resetView);
+}
+root.querySelectorAll("[data-view]").forEach(button => {
+  button.addEventListener("click", () => {
+    if (button.dataset.view === state.viewMode) return;
+    const url = new URL(location.href);
+    url.searchParams.delete("node");
+    if (button.dataset.view === "layers") url.searchParams.set("view", "layers");
+    else url.searchParams.delete("view");
+    history.replaceState(null, "", url);
+    restoreView();
+    queueReset();
+  }, {signal:lifecycleAbort.signal});
 });
+restoreView();
+window.addEventListener("popstate", restoreView, {signal:lifecycleAbort.signal});
+function resetView() {
+  if (!diagramScroll?.isConnected || state.viewMode !== "layers") return;
+  const controller = ensureArchitectureViewport();
+  const zoom = Math.max(.65, Math.min(.9, diagramScroll.clientWidth / currentCanvasWidth));
+  controller.zoomTo(zoom, true);
+  controller.panBy(
+    Math.max(0, (diagramScroll.clientWidth - currentCanvasWidth * zoom) / 2),
+    Math.max(0, (diagramScroll.clientHeight - currentCanvasHeight * zoom) / 2),
+  );
+
+  updateActiveZoomPreset();
+  if (state.detailOpen) revealLayer();
+}
+queueReset();
 // 窗口大小变化时仅刷新缩放显示，不强制适屏（避免破坏用户已设定的缩放与位置）
 let resizeTimer;
 window.addEventListener("resize", () => {
@@ -2688,16 +2681,16 @@ window.addEventListener("resize", () => {
     return () => {
       lifecycleAbort.abort();
       clearTimeout(resizeTimer);
-      window.cancelAnimationFrame(initialFitFrame);
+      window.cancelAnimationFrame(resetFrame);
       if (viewportController) viewportController.destroy();
       viewportController = null;
     };
   }
 
   global.YoloArchitectureApp = {
-    mount() {
+    mount(update) {
       if (!document.querySelector("#diagramScroll") || activeCleanup) return;
-      activeCleanup = mountYoloArchitecture();
+      activeCleanup = mountYoloArchitecture(update);
     },
     unmount() {
       if (activeCleanup) activeCleanup();

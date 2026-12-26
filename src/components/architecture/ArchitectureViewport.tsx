@@ -6,75 +6,104 @@ import styles from "./ArchitectureViewport.module.css";
 type Props = {
   width: number;
   height: number;
-  fitKey?: string;
-  initialZoom?: number;
-  fitOnMount?: boolean;
   label: string;
-  onControllerReady?: (controller: ArchitectureViewportController | null) => void;
-  onZoomChange?: (zoom: number) => void;
-  onCanvasClick?: (event: React.MouseEvent<SVGSVGElement>) => void;
+  onControllerReady: (controller: ArchitectureViewportController | null) => void;
+  onZoomChange: (zoom: number) => void;
+  onCanvasClick: () => void;
   children: React.ReactNode;
 };
 
 export default function ArchitectureViewport({
-  width, height, fitKey = "", initialZoom = 0.7, fitOnMount = true, label,
-  onControllerReady, onZoomChange, onCanvasClick, children,
+  width,
+  height,
+  label,
+  onControllerReady,
+  onZoomChange,
+  onCanvasClick,
+  children,
 }: Props) {
   const viewportRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<SVGSVGElement>(null);
   const controllerRef = useRef<ArchitectureViewportController | null>(null);
-  const sizeRef = useRef({ width, height });
-  const viewRef = useRef<ArchitectureViewportState>({ zoom: initialZoom, panX: 0, panY: 0 });
-  const callbacksRef = useRef({ onControllerReady, onZoomChange, onCanvasClick });
-
-  callbacksRef.current = { onControllerReady, onZoomChange, onCanvasClick };
-  sizeRef.current = { width, height };
 
   useEffect(() => {
-    const viewport = viewportRef.current;
-    const canvas = canvasRef.current;
-    if (!viewport || !canvas || !window.ArchitectureViewport) return;
-
-    const controller = window.ArchitectureViewport.create({
-      viewport, canvas, minZoom: 0.01, maxZoom: 2.2, fitOnMount,
-      interactiveSelector: ".node-hit, .unit-card, .architecture-controls, [data-no-pan], button, input, a",
-      getCanvasSize: () => sizeRef.current,
-      getView: () => viewRef.current,
-      setView: (view) => { viewRef.current = view; },
-      onZoomChange: (view) => callbacksRef.current.onZoomChange?.(view.zoom),
-    });
-    controllerRef.current = controller;
-    callbacksRef.current.onControllerReady?.(controller);
-    if (!fitOnMount) {
-      controller.zoomTo(initialZoom, true);
-      controller.panBy(
-        Math.max(0, (viewport.clientWidth - sizeRef.current.width * initialZoom) / 2),
-        Math.max(0, (viewport.clientHeight - sizeRef.current.height * initialZoom) / 2),
-      );
-    }
-    const frame = window.requestAnimationFrame(() => controller.refresh());
-
-    return () => {
-      window.cancelAnimationFrame(frame);
-      controller.destroy();
-      controllerRef.current = null;
-      callbacksRef.current.onControllerReady?.(null);
+    const viewport = viewportRef.current,
+      canvas = canvasRef.current;
+    if (!viewport || !canvas) return;
+    const mount = () => {
+      if (!window.ArchitectureViewport || controllerRef.current) return;
+      const controller = window.ArchitectureViewport.create({
+        viewport,
+        canvas,
+        minZoom: 0.12,
+        maxZoom: 2.2,
+        fitOnMount: true,
+        // A drag may begin on a card; consumeClickSuppression distinguishes it from a tap.
+        interactiveSelector: "[data-no-pan], button, input, a",
+        getCanvasSize: () => ({ width, height }),
+        getView: () => view,
+        setView: (next) => {
+          view = next;
+        },
+        onZoomChange: (next) => onZoomChange(next.zoom),
+      });
+      controllerRef.current = controller;
+      onControllerReady(controller);
+      // Start small displays at reading size. The explicit fit button always shows the full graph.
+      if (view.zoom < 0.6) {
+        const zoom = 0.8;
+        controller.zoomTo(zoom, true);
+        controller.panBy(0, Math.max(0, (viewport.clientHeight - height * zoom) / 2));
+      }
+      onZoomChange(view.zoom);
     };
-  }, [fitOnMount, initialZoom]);
-
-  useEffect(() => {
-    controllerRef.current?.apply();
-  }, [width, height]);
-
-  useEffect(() => {
-    if (fitKey) controllerRef.current?.fit();
-  }, [fitKey]);
+    let view = { zoom: 1, panX: 0, panY: 0 };
+    mount();
+    window.addEventListener("architecture-viewport-ready", mount);
+    return () => {
+      window.removeEventListener("architecture-viewport-ready", mount);
+      controllerRef.current?.destroy();
+      controllerRef.current = null;
+      onControllerReady(null);
+    };
+  }, [width, height, onControllerReady, onZoomChange]);
 
   return (
-    <div ref={viewportRef} className={`diagram-scroll ${styles.viewport}`} tabIndex={0} role="region" aria-label={label}>
-      <svg ref={canvasRef} className={styles.canvas} viewBox={`0 0 ${width} ${height}`}
-        width={width} height={height} role="group" aria-label={label}
-        onClick={(event) => callbacksRef.current.onCanvasClick?.(event)}>
+    <div
+      ref={viewportRef}
+      className={styles.viewport}
+      tabIndex={0}
+      role="region"
+      aria-label={label}
+      onClick={() => {
+        if (!controllerRef.current?.consumeClickSuppression()) onCanvasClick();
+      }}
+      onFocus={(event) => {
+        if (event.target === event.currentTarget) return;
+        const node = event.target.getBoundingClientRect(),
+          bounds = event.currentTarget.getBoundingClientRect();
+        if (
+          node.left < bounds.left ||
+          node.right > bounds.right ||
+          node.top < bounds.top ||
+          node.bottom > bounds.bottom
+        ) {
+          controllerRef.current?.panBy(
+            bounds.x + (bounds.width - node.width) / 2 - node.x,
+            bounds.y + (bounds.height - node.height) / 2 - node.y,
+          );
+        }
+      }}
+    >
+      <svg
+        ref={canvasRef}
+        className={styles.canvas}
+        viewBox={`0 0 ${width} ${height}`}
+        width={width}
+        height={height}
+        role="group"
+        aria-label={label}
+      >
         {children}
       </svg>
     </div>

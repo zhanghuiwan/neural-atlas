@@ -1,23 +1,14 @@
-type Metric = { label: string; value: string };
+import styles from "./Entry.module.css";
 
-type Props = {
-  items?: Metric[];
-  id?: string;
-  ariaLabel?: string;
-  ariaLabelI18n?: string;
-};
-
-export default function ModelMetricStrip({
-  items, id, ariaLabel = "模型配置摘要", ariaLabelI18n,
-}: Props) {
+export default function ModelMetricStrip({ items }: { items: [string, string][] }) {
   return (
-    <section className="summary-strip" id={id} aria-label={ariaLabel} data-i18n-aria={ariaLabelI18n}>
-      {items?.map((item) => (
-        <div className="metric" key={item.label}>
-          <span>{item.label}</span>
-          <strong title={item.value}>{item.value}</strong>
+    <dl className={styles.metrics}>
+      {items.map(([label, value]) => (
+        <div key={label}>
+          <dt>{label}</dt>
+          <dd>{value}</dd>
         </div>
       ))}
-    </section>
+    </dl>
   );
 }

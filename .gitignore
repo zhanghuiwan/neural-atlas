@@ -11,3 +11,6 @@ PRODUCT.md
 *.zip
 .env*
 !.env.example
+
+*.tsbuildinfo
+/public/diagrams/

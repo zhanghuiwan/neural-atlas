@@ -1,31 +1,30 @@
-"use client";
+import Link from "next/link";
+import { ArrowUpRight, ChevronRight } from "lucide-react";
+import { kinds, type Entry } from "../lib/catalog";
+import ModelMetricStrip from "./ModelMetricStrip";
+import EntryActions from "./catalog/EntryActions";
+import styles from "./Entry.module.css";
 
-import type { ReactNode } from "react";
-
-type Props = {
-  kicker?: string;
-  title: string;
-  subtitle?: string;
-  description?: string;
-  rightClassName?: string;
-  kickerDataI18n?: string;
-  titleDataI18n?: string;
-  children?: ReactNode;
-};
-
-export default function ModelPageHeader({
-  kicker, title, subtitle, description, rightClassName = "model-page-badges",
-  kickerDataI18n, titleDataI18n, children,
-}: Props) {
+export default function ModelPageHeader({ entry }: { entry: Entry }) {
   return (
-    <header className="topbar model-page-header">
-      <div className="title-block">
-        {kicker ? <p className="source-label" data-i18n={kickerDataI18n}>{kicker}</p> : null}
-        <h1 data-i18n={titleDataI18n}>{title}</h1>
-        {subtitle ? <p className="model-page-subtitle">{subtitle}</p> : null}
-        {description ? <p className="model-page-description">{description}</p> : null}
+    <header className={styles.heading}>
+      <nav aria-label="当前位置">
+        <Link href="/">图谱库</Link>
+        <ChevronRight size={14} />
+        <Link href={`/?kind=${entry.kind}`}>{kinds[entry.kind]}</Link>
+        <ChevronRight size={14} />
+        <span aria-current="page">{entry.name}</span>
+      </nav>
+      <div className={styles.title}>
+        <h1>{entry.name}</h1>
+        <div className={styles.actions}>
+          <a href={entry.source} target="_blank" rel="noreferrer">
+            官方参考 <ArrowUpRight size={15} />
+          </a>
+          <EntryActions slug={entry.slug} />
+        </div>
       </div>
-      {children ? <div className={rightClassName}>{children}</div> : null}
+      <ModelMetricStrip items={entry.metrics} />
     </header>
   );
 }

@@ -1,0 +1,193 @@
+import { createModuleGraph } from "./createModuleGraph";
+
+const detr = "https://github.com/facebookresearch/detr/blob/main";
+const transformer = `${detr}/models/transformer.py`;
+const sourceUrl = `${transformer}#L127-L162`;
+const sequence = (name: string, channels = 256) => ({ name, shape: ["B", "S", channels] });
+const mask = { name: "填充掩码", shape: ["B", "S"] };
+
+export const ENCODER_GRAPH = createModuleGraph({
+  id: "encoder",
+  name: "Transformer Encoder Layer",
+  family: "DETR",
+  description:
+    "原始 DETR 的 6 层编码器中，每层先用自注意力在不同位置之间交换信息，再用前馈网络逐位置变换特征。两次残差相加后都做层归一化。",
+  defaultSelection: "attention",
+  nodes: [
+    {
+      id: "input",
+      title: "图像序列",
+      subtitle: "S = Hf × Wf",
+      kind: "input",
+      summary: "第一层的 X 来自投影后展平的特征图。其余五层的 X 来自上一层输出。",
+      outputs: [sequence("X")],
+      parameters: [
+        { name: "模型维度", value: "256" },
+        { name: "编码器层数", value: "6" },
+      ],
+      details: [
+        "B 是批大小。特征图上每个位置对应一个 256 维向量，共 S 个位置。",
+        "本图把批次写在最前面。官方实现把序列长度写在最前面，实际次序为 S × B × 256。",
+        "X 分两路，一路参与自注意力计算，另一路直接进入第一次残差相加。",
+      ],
+      sourceUrl: `${transformer}#L47-L56`,
+    },
+    {
+      id: "position",
+      title: "位置与掩码",
+      subtitle: "2D Sine · Padding",
+      kind: "position",
+      summary: "位置编码 P 提供二维坐标信息，填充掩码标记批处理中额外补齐的位置。",
+      outputs: [sequence("P"), mask],
+      details: [
+        "P 与 X 采用相同的展平顺序。每一层都会重新把 P 加到 Q、K 的输入上。",
+        "注意力计算会屏蔽被标记的键，让其他位置无法从补齐区域读取内容。",
+      ],
+      sourceUrl: `${transformer}#L47-L77`,
+    },
+    {
+      id: "attention",
+      title: "多头自注意力",
+      subtitle: "8 头 · 每头 32 维",
+      kind: "transformer",
+      summary: "每个位置向所有有效位置分配权重，读出整张特征图中与自己相关的内容。",
+      inputs: [sequence("X"), sequence("P"), mask],
+      outputs: [sequence("O")],
+      parameters: [
+        { name: "头数", value: "8" },
+        { name: "注意力 Dropout", value: "0.1" },
+      ],
+      details: [
+        "查询和键使用 X + P 作为投影输入，值使用 X。位置编码影响匹配，值保留图像内容。",
+        "8 个头各自计算权重和加权结果，再拼接、投影回 256 维。",
+      ],
+      sourceUrl,
+      explore: "attention",
+    },
+    {
+      id: "norm1",
+      title: "残差与归一化 ①",
+      subtitle: "Add → LayerNorm",
+      kind: "operator",
+      summary: "将注意力结果加回原特征，再对每个位置的 256 个通道做层归一化。",
+      inputs: [sequence("X"), sequence("O")],
+      outputs: [sequence("H")],
+      details: [
+        "H = LayerNorm₁(X + Dropout₁(O))。原始 DETR 默认选用这种后归一化顺序。",
+        "训练时 Dropout 概率为 0.1，推理时直接使用注意力输出 O。",
+        "H 同时进入前馈网络和第二条残差支路。",
+      ],
+      sourceUrl,
+    },
+    {
+      id: "linear1",
+      title: "前馈升维",
+      subtitle: "Linear → ReLU",
+      kind: "projection",
+      summary: "对每个位置应用同一个线性层，将 256 维特征扩展到 2048 维，再引入非线性。",
+      inputs: [sequence("H")],
+      outputs: [sequence("U", 2048)],
+      parameters: [
+        { name: "隐藏维度", value: "2048" },
+        { name: "Dropout", value: "0.1" },
+      ],
+      details: [
+        "U = Dropout(ReLU(Linear₁(H)))。ReLU 将负值置零，训练时随后执行 Dropout。",
+        "所有位置共享同一组权重。这一步只混合通道，不在不同位置之间传递信息。",
+      ],
+      sourceUrl,
+    },
+    {
+      id: "linear2",
+      title: "前馈降维",
+      subtitle: "Linear · 2048 → 256",
+      kind: "projection",
+      summary: "用第二个线性层将隐藏特征压回 256 维，使结果能与 H 逐元素相加。",
+      inputs: [sequence("U", 2048)],
+      outputs: [sequence("F")],
+      details: [
+        "F = Linear₂(U)。第二个线性层后直接进入残差分支。",
+        "两次线性变换都保持图像位置的顺序和数量 S。",
+      ],
+      sourceUrl,
+    },
+    {
+      id: "norm2",
+      title: "残差与归一化 ②",
+      subtitle: "Add → LayerNorm",
+      kind: "operator",
+      summary: "把前馈结果加到第一次归一化的输出 H 上，再进行本层最后一次归一化。",
+      inputs: [sequence("H"), sequence("F")],
+      outputs: [sequence("Y")],
+      details: [
+        "Y = LayerNorm₂(H + Dropout₂(F))。第二条残差连接从 H 开始。",
+        "两个 LayerNorm 各自学习独立的缩放和偏移参数。",
+      ],
+      sourceUrl,
+    },
+    {
+      id: "output",
+      title: "编码层输出",
+      subtitle: "下一层或 Memory",
+      kind: "output",
+      summary: "前五层把输出交给下一层，第六层将最终序列作为图像记忆交给解码器。",
+      inputs: [sequence("Y")],
+      outputs: [sequence("层输出")],
+      details: [
+        "各层结构一致，权重独立。默认的后归一化配置在最后一层之后没有额外的 LayerNorm。",
+        "解码器通过交叉注意力读取图像记忆。图像序列长度为 S，解码器使用的 100 个目标查询另行生成。",
+      ],
+      sourceUrl: `${transformer}#L22-L82`,
+    },
+  ],
+  edges: [
+    { id: "src", from: "input", to: "attention", label: "X" },
+    {
+      id: "pos",
+      from: "position",
+      to: "attention",
+      kind: "position",
+      fromSide: "top",
+      toSide: "bottom",
+      label: "P, mask",
+    },
+    { id: "attn", from: "attention", to: "norm1", label: "O" },
+    {
+      id: "skip1",
+      from: "input",
+      to: "norm1",
+      kind: "auxiliary",
+      label: "残差 X",
+      fromSide: "top",
+      toSide: "top",
+      path: [
+        { x: 150, y: 44 },
+        { x: 750, y: 44 },
+      ],
+    },
+    { id: "hidden", from: "norm1", to: "linear1", label: "H" },
+    { id: "ffn", from: "linear1", to: "linear2", fromSide: "bottom", toSide: "top", label: "U" },
+    { id: "ffn-out", from: "linear2", to: "norm2", fromSide: "left", toSide: "right", label: "F" },
+    {
+      id: "skip2",
+      from: "norm1",
+      to: "norm2",
+      kind: "auxiliary",
+      fromSide: "bottom",
+      toSide: "top",
+      label: "残差 H",
+    },
+    { id: "result", from: "norm2", to: "output", fromSide: "left", toSide: "right", label: "Y" },
+  ],
+  layout: {
+    input: [40, 116],
+    attention: [340, 116],
+    norm1: [640, 116],
+    linear1: [940, 116],
+    position: [40, 340],
+    output: [340, 340],
+    norm2: [640, 340],
+    linear2: [940, 340],
+  },
+  canvas: { width: 1200, height: 480 },
+});

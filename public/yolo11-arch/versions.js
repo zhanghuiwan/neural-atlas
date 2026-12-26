@@ -10,7 +10,7 @@
  *   - 元信息 (name, year, regMax, end2end, legacy, nc, inputSize, detectX, yamlUrl)
  *
  * 所有数据来源：
- *   v5  : ultralytics/cfg/models/v5/yolov5.yaml         (YOLOv5 v6.0)
+ *   v5  : ultralytics/cfg/models/v5/yolov5.yaml         (YOLOv5u · v6.0 Backbone)
  *   v8  : ultralytics/cfg/models/v8/yolov8.yaml         (YOLOv8.0)
  *   v11 : ultralytics/cfg/models/11/yolo11.yaml         (YOLO11)
  *   v26 : ultralytics/cfg/models/26/yolo26.yaml         (YOLO26，end2end + reg_max=1)
@@ -226,14 +226,14 @@
           "<strong>Backbone 演进</strong>：YOLOv5 用 <code>C3</code> + 大核 <code>Conv k=6</code> 下采样；v8 改用 <code>C2f</code>（梯度流更短）；v11 引入 <code>C3k2</code>（可选 C3k 子块）+ <code>C2PSA</code> 注意力；v26 沿用 v11 backbone 但 SPPF 加 <code>shortcut=True</code> 残差。",
           "<strong>Head 演进</strong>：v5 head 用 <code>C3 (shortcut=False)</code>；v8 改 <code>C2f</code>；v11 用 <code>C3k2 (c3k=False)</code>；v26 全部改为 <code>C3k2 (c3k=True)</code>，精度更高但计算更重，P5 large 还额外启用 <code>e=0.5 + shortcut=True</code>。",
           "<strong>Detect 演进</strong>：v5/v8 用 <code>legacy=True</code> 纯 Conv 头；v11 改 <code>legacy=False</code> 用 DWConv+Conv 降参数；v26 关键突破：<code>reg_max=1</code>（DFL 退化为直接回归）+ <code>end2end=True</code>（推理无需 NMS）。",
-          "<strong>规模缩放</strong>：v5/v8 沿用 <code>0.33/0.50/0.67/1.0/1.33</code> 的 depth 节奏；v11/v26 改为 <code>0.5/0.5/0.5/1.0/1.0</code>，n/s/m 共享 depth=0.5 让小模型也有足够深度。v11/v26 的 max_channels 在 m/l/x 截断到 512。",
+          "<strong>规模缩放</strong>：v5u 与 v8 的 n/s/m 深度系数为 <code>0.33/0.33/0.67</code>；v11/v26 改为 <code>0.5/0.5/0.5/1.0/1.0</code>，n/s/m 共享 depth=0.5 让小模型也有足够深度。v11/v26 的 max_channels 在 m/l/x 截断到 512。",
           "<strong>参数量</strong>：v5n 2.6M → v8n 3.2M（精度提升但变重）→ v11n 2.6M（C3k2 + DWConv 让参数回落）→ v26n 2.6M（保持参数同时 end2end + reg_max=1 提升 AP）。",
         ],
         en: [
           "<strong>Backbone evolution</strong>: YOLOv5 uses <code>C3</code> plus large-kernel <code>Conv k=6</code> downsampling. v8 switches to <code>C2f</code> for shorter gradient flow. v11 adds <code>C3k2</code> with optional C3k sub-blocks and <code>C2PSA</code> attention. v26 keeps the v11 backbone but adds <code>shortcut=True</code> to SPPF.",
           "<strong>Head evolution</strong>: v5 uses <code>C3 (shortcut=False)</code> in the head; v8 uses <code>C2f</code>; v11 uses <code>C3k2 (c3k=False)</code>; v26 changes all head blocks to <code>C3k2 (c3k=True)</code>, heavier but more expressive. P5 large also enables <code>e=0.5 + shortcut=True</code>.",
           "<strong>Detect evolution</strong>: v5/v8 use <code>legacy=True</code> pure Conv heads. v11 switches to <code>legacy=False</code> with DWConv+Conv to reduce parameters. v26's key change is <code>reg_max=1</code> plus <code>end2end=True</code>, enabling NMS-free inference.",
-          "<strong>Scale rules</strong>: v5/v8 follow the <code>0.33/0.50/0.67/1.0/1.33</code> depth rhythm. v11/v26 use <code>0.5/0.5/0.5/1.0/1.0</code>, so n/s/m keep enough depth. v11/v26 cap max_channels at 512 for m/l/x.",
+          "<strong>Scale rules</strong>: v5u and v8 use depth factors <code>0.33/0.33/0.67</code> for n/s/m. v11/v26 use <code>0.5/0.5/0.5/1.0/1.0</code>, so n/s/m keep enough depth. v11/v26 cap max_channels at 512 for m/l/x.",
           "<strong>Parameters</strong>: v5n 2.6M → v8n 3.2M, heavier for accuracy → v11n 2.6M, where C3k2 and DWConv bring parameters back down → v26n 2.6M with end2end and reg_max=1.",
         ],
       },
@@ -318,7 +318,7 @@
     "Concat 按通道维 dim=1 拼接同分辨率特征。拼接后通道数相加，后续 C3 再负责融合。": "Concat joins same-resolution features along channel dimension dim=1. Channels are summed, then C3 fuses them.",
     "Concat 按通道维 dim=1 拼接同分辨率特征。拼接后通道数相加，后续 C2f 再负责融合。": "Concat joins same-resolution features along channel dimension dim=1. Channels are summed, then C2f fuses them.",
     "Concat 按通道维 dim=1 拼接同分辨率特征。拼接后通道数相加，后续 C3k2 再负责融合。": "Concat joins same-resolution features along channel dimension dim=1. Channels are summed, then C3k2 fuses them.",
-    "Detect 接收 P3/P4/P5 三个尺度。YOLOv5 使用 legacy 检测头：cv2/cv3 都是纯 Conv（无 DWConv），box 分支输出 4×reg_max=64 的分布，再经 DFL 解码为边框偏移。": "Detect receives three scales: P3/P4/P5. YOLOv5 uses the legacy head, where cv2/cv3 are pure Conv without DWConv. The box branch outputs 4×reg_max=64 distribution channels, decoded by DFL into box offsets.",
+    "Detect 接收 P3/P4/P5 三个尺度。YOLOv5u 使用 legacy 检测头：cv2/cv3 都是纯 Conv（无 DWConv），box 分支输出 4×reg_max=64 的分布，再经 DFL 解码为边框偏移。": "Detect receives three scales: P3/P4/P5. YOLOv5 uses the legacy head, where cv2/cv3 are pure Conv without DWConv. The box branch outputs 4×reg_max=64 distribution channels, decoded by DFL into box offsets.",
     "C3 = CSP Bottleneck with 3 convolutions。结构：cv1 1×1 Conv → n× Bottleneck → Concat(cv2 旁路, 主路输出) → cv3 1×1 Conv。": "C3 = CSP Bottleneck with 3 convolutions. Structure: cv1 1×1 Conv → n× Bottleneck → Concat(cv2 bypass, main path output) → cv3 1×1 Conv.",
     "YOLOv5 的核心 CSP 模块，比 YOLOv4 的 C3 路径更紧凑。head 中的 C3 使用 shortcut=False（无内部残差），backbone 中的 C3 默认 shortcut=True。": "The core CSP module in YOLOv5, more compact than the YOLOv4 C3 path. C3 in the head uses shortcut=False, while C3 in the backbone defaults to shortcut=True.",
     "C2f（CSP Bottleneck with 2 convolutions, faster）是 YOLOv8 的核心模块。相比 YOLOv5 的 C3，C2f 用单个 cv1 输出 2×hidden 通道，split 后一路保留、一路串接 n 个 Bottleneck 输出，最后 Concat 2+n 路再 cv2 融合。结构更紧凑、梯度流更短。": "C2f (CSP Bottleneck with 2 convolutions, faster) is the core module in YOLOv8. Compared with YOLOv5 C3, C2f uses one cv1 to output 2×hidden channels, then keeps one split branch and chains n Bottleneck outputs on the other. It concatenates 2+n branches and fuses with cv2, giving a more compact structure and shorter gradient flow.",
@@ -350,7 +350,7 @@
     "Anchor-free 与解耦头": "Anchor-free and decoupled head",
     "高效注意力": "Efficient attention",
     "End-to-end 与极简回归": "End-to-end and minimal regression",
-    "Focus 切片下采样 → Conv k=6 替代；C3 模块成为 CSP 主力；SPPF 串联池化；耦合检测头（含 objectness）。": "Focus slicing downsampling is replaced by Conv k=6; C3 becomes the main CSP module; SPPF chains pooling; coupled detection head includes objectness.",
+    "YOLOv5 系列始于 2020 年。图中采用 v6.0 的 C3 与 SPPF 主干，搭配 YOLOv5u 的解耦检测头，无独立 objectness 分支。": "The YOLOv5 family began in 2020. This diagram shows the v6.0 C3 and SPPF backbone with the YOLOv5u split head, which has no separate objectness branch.",
     "C2f 替代 C3（梯度流更短）；移除 objectness 分支；解耦 box/cls 头；Mosaic 关闭在最后 epoch。": "C2f replaces C3 for shorter gradient flow; objectness branch is removed; box/cls heads are decoupled; Mosaic is disabled in the final epochs.",
     "C3k2 替代 C2f（可选 C3k 子块）；SPPF 后增加 C2PSA 注意力；Detect cv3 用 DWConv+Conv 降参数。": "C3k2 replaces C2f with optional C3k sub-blocks; C2PSA attention is added after SPPF; Detect cv3 uses DWConv+Conv to reduce parameters.",
     "SPPF 加 shortcut；Head C3k2 全部 c3k=True；reg_max=1 退化为直接回归；end2end=True 推理无需 NMS。": "SPPF adds shortcut; all Head C3k2 blocks use c3k=True; reg_max=1 degenerates to direct regression; end2end=True enables NMS-free inference.",
@@ -501,11 +501,11 @@
 
   // ============ 各版本数据 ============
 
-  // ---- YOLOv5 v6.0 ----
+  // ---- YOLOv5u · v6.0 Backbone ----
   const V5 = {
     key: "v5",
     name: "YOLOv5",
-    fullName: "YOLOv5 v6.0",
+    fullName: "YOLOv5u · v6.0 Backbone",
     year: 2020,
     regMax: 16,
     end2end: false,
@@ -557,7 +557,7 @@
       SPPF: "SPPF 在 P5 上连续执行三次 MaxPool2d(k=5)，把不同感受野的上下文拼接在一起，再用 1×1 Conv 融合。YOLOv5 版本无 shortcut 连接。",
       Upsample: "Upsample 使用 nearest x2，只改变特征图宽高，不改变通道数，用于 FPN 自顶向下对齐浅层特征。",
       Concat: "Concat 按通道维 dim=1 拼接同分辨率特征。拼接后通道数相加，后续 C3 再负责融合。",
-      Detect: "Detect 接收 P3/P4/P5 三个尺度。YOLOv5 使用 legacy 检测头：cv2/cv3 都是纯 Conv（无 DWConv），box 分支输出 4×reg_max=64 的分布，再经 DFL 解码为边框偏移。",
+      Detect: "Detect 接收 P3/P4/P5 三个尺度。YOLOv5u 使用 legacy 检测头：cv2/cv3 都是纯 Conv（无 DWConv），box 分支输出 4×reg_max=64 的分布，再经 DFL 解码为边框偏移。",
     },
     expandedSpecs: {
       ...EXPANDED_SPECS_BASE,
@@ -862,7 +862,7 @@
   // ============ 版本对比内容 ============
   const VERSION_COMPARISON = {
     timeline: [
-      { version: "v5", year: 2020, headline: "YOLOv5 v6.0", focus: "工程化与易用性", highlight: "Focus 切片下采样 → Conv k=6 替代；C3 模块成为 CSP 主力；SPPF 串联池化；耦合检测头（含 objectness）。" },
+      { version: "v5", year: 2020, headline: "YOLOv5u · v6.0 Backbone", focus: "工程化与易用性", highlight: "YOLOv5 系列始于 2020 年。图中采用 v6.0 的 C3 与 SPPF 主干，搭配 YOLOv5u 的解耦检测头，无独立 objectness 分支。" },
       { version: "v8", year: 2023, headline: "YOLOv8.0", focus: "Anchor-free 与解耦头", highlight: "C2f 替代 C3（梯度流更短）；移除 objectness 分支；解耦 box/cls 头；Mosaic 关闭在最后 epoch。" },
       { version: "v11", year: 2024, headline: "YOLO11", focus: "高效注意力", highlight: "C3k2 替代 C2f（可选 C3k 子块）；SPPF 后增加 C2PSA 注意力；Detect cv3 用 DWConv+Conv 降参数。" },
       { version: "v26", year: 2026, headline: "YOLO26", focus: "End-to-end 与极简回归", highlight: "SPPF 加 shortcut；Head C3k2 全部 c3k=True；reg_max=1 退化为直接回归；end2end=True 推理无需 NMS。" },
@@ -891,9 +891,100 @@
     ],
   };
 
+  function makeDivisible(value, divisor = 8) {
+    return Math.ceil(value / divisor) * divisor;
+  }
+
+  function scaledChannels(baseChannels, model) {
+    return makeDivisible(Math.min(baseChannels, model.maxChannels) * model.width, 8);
+  }
+
+  function scaledRepeats(repeat, model) {
+    return repeat > 1 ? Math.max(Math.round(repeat * model.depth), 1) : repeat;
+  }
+
+  function stageInfo(stage, version) {
+    if (stage === "P3/P4/P5") return { size: [80, 40, 20], stride: [8, 16, 32] };
+    const match = stage.match(/P(\d)\/(\d+)/);
+    const stride = match ? Number(match[2]) : 1;
+    const size = Math.round(version.inputSize / stride);
+    return { size, stride };
+  }
+
+  function shapeText(size, channels) {
+    if (Array.isArray(channels)) return channels.map((c, i) => `${size[i]}×${size[i]}×${c}`).join(" / ");
+    return `${size}×${size}×${channels}`;
+  }
+
+  function resolveLayers(version, modelKey) {
+    const model = version.scales[modelKey];
+    const layerDefs = version.layerDefs;
+    const resolved = [];
+
+    layerDefs.forEach((layer) => {
+      const prev = resolved[layer.id - 1];
+      const info = stageInfo(layer.stage, version);
+      let channels;
+      let inputChannels;
+      let inputShape;
+
+      if (layer.module === "Detect") {
+        const inputs = layer.from.map((id) => resolved[id]);
+        channels = inputs.map((item) => item.channels);
+        inputChannels = channels.join(" / ");
+        inputShape = inputs.map((item) => item.outShape).join(" / ");
+      } else if (layer.module === "Concat") {
+        const inputs = layer.from.map((ref) => resolved[ref === -1 ? layer.id - 1 : ref]);
+        channels = inputs.reduce((sum, item) => sum + item.channels, 0);
+        inputChannels = inputs.map((item) => item.channels).join(" + ");
+        inputShape = inputs.map((item) => item.outShape).join(" + ");
+      } else if (layer.module === "Upsample") {
+        channels = prev.channels;
+        inputChannels = prev.channels;
+        inputShape = prev.outShape;
+      } else {
+        channels = scaledChannels(layer.args[0], model);
+        inputChannels = prev ? prev.channels : 3;
+        inputShape = prev ? prev.outShape : `${version.inputSize}×${version.inputSize}×3`;
+      }
+
+      let c3kEnabled = null;
+      let c3kSource = "";
+      if (layer.module === "C3k2") {
+        const yamlC3k = Boolean(layer.args[1]);
+        const scaleForcesC3k = ["m", "l", "x"].includes(modelKey);
+        c3kEnabled = yamlC3k || scaleForcesC3k;
+        c3kSource = yamlC3k ? "YAML=True" : scaleForcesC3k ? "scale=m/l/x" : "YAML=False";
+      }
+
+      const outShape =
+        layer.module === "Detect"
+          ? `P3/P4/P5 → ${(version.regMax * 4) + version.nc} values/location`
+          : shapeText(info.size, channels);
+
+      resolved.push({
+        ...layer,
+        channels,
+        inputChannels,
+        inputShape,
+        outShape,
+        outSize: info.size,
+        stride: info.stride,
+        repeats: scaledRepeats(layer.repeat, model),
+        c3kEnabled,
+        c3kSource,
+        x: version.nodePos[layer.id][0],
+        y: version.nodePos[layer.id][1],
+      });
+    });
+
+    return resolved;
+  }
+
   // ============ 导出 ============
   window.YOLO_VERSIONS = { v5: V5, v8: V8, v11: V11, v26: V26 };
   window.YOLO_SHARED = {
+    resolveLayers,
     NS,
     INPUT_SIZE,
     NODE,

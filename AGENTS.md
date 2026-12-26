@@ -1,10 +1,10 @@
 # 项目协作说明
 
 ## 项目定位
-计算机视觉网络架构可视化平台。当前包含 YOLO 系列、原始 DETR 和 DEIMv2-X。
+Neural Atlas 是神经网络图谱库，包含完整网络、可独立访问的模块以及逐步计算的算子。维护者按实际需求扩展目录，新增内容遵循 docs/architecture-schema.md。
 
 ## 全站设计原则
-1. 首页、YOLO、DETR、DEIMv2 必须使用统一设计语言：颜色、字体、导航、页面宽度、标题区、指标条、章节标题、卡片、边框、圆角、阴影和间距。
+1. 首页、完整网络、模块、算子 必须使用统一设计语言：颜色、字体、导航、页面宽度、标题区、指标条、章节标题、卡片、边框、圆角、阴影和间距。
 2. 所有模型页复用 `ModelNav`、`ModelPageHeader`、`ModelMetricStrip`、`ModelSectionHeading`。
 3. 所有架构图复用 `ArchitectureCanvas`、`ArchitectureViewport`、`ArchitectureNodeCard`、`ArchitectureEdge`、`ArchitectureLegend`、`ArchitectureZoomControls` 和 `ArchitectureInspector`。
 4. 不允许为单个模型单独实现一套缩放、平移、节点点击、详情抽屉或图例组件。
@@ -20,20 +20,18 @@
 6. 共享控制器销毁时必须移除全局监听器并断开 ResizeObserver；YOLO 页面销毁时必须 abort 文档/窗口事件监听。
 
 ## 模型架构原则
-- YOLO：保留 `public/yolo11-arch/` 中原有版本数据、YAML 缩放计算、模块展开、版本对比和详情内容。
+- YOLO：总览使用共用画布。逐层展开保留 `public/yolo11-arch/` 中原有版本数据、YAML 缩放计算、模块展开、版本对比和详情内容。
 - DETR：按原始论文和官方实现表达单尺度 ResNet-50、Transformer Encoder–Decoder、Object Queries、Hungarian Matching。
 - DEIMv2：以官方 DEIMv2-X DINOv3 配置与代码为准，保留 DINOv3 + STA 双分支、F3/F4/F5、Hybrid Encoder、Top-K Query Selection、DEIM Decoder、DN Query 和 DEIMCriterion。
 - DEIMv2 Backbone 的三个融合输出标记为 F3/F4/F5，不得错误添加 N3。
 - 推理与训练分开建模；训练视图可包含 DN Query、Matcher、Loss，推理视图不应显示训练专用节点。
 - Shape、Query 数量和模型配置必须对应注明的官方配置，不能混用不同模型规模或输入尺寸。
 
-## 新增模型流程
-1. 在 `src/lib/architecture/models/` 新建 Graph。
-2. 使用 `ArchitectureGraph` 描述 nodes、edges、layout、views 和 defaultSelection。
-3. 用 `ArchitectureNode.visual` 与 `ArchitectureTheme` 配置模型差异。
-4. 页面复用统一页面组件与 `ArchitectureCanvas`。
-5. 检查节点/连线引用、布局覆盖、视图节点集合和默认选中节点。
-6. 执行 `npm run typecheck` 和 `npm run build`。
+## 扩展流程
+1. 在 src/lib/catalog.ts 登记条目，复用动态路由、标题、导航和关联图谱。
+2. 图数据放入 src/lib/architecture/models/ 或 modules/，在 registry.ts 注册。可深入的节点设置 explore。
+3. 算子数值计算、测试与 React 界面分离。层级之间使用真实可达的链接。
+4. 提交前执行 npm run check 和 npm run build。检查推理与训练隔离、手机显示、图谱间跳转、YOLO 卸载重挂和 Pages 子路径。
 
 ## 当前范围
-当前维护 YOLO、DETR 和 DEIMv2。不要自行加入 RT-DETR、DINO 独立检测器、SAM 或其他模型系列，除非用户明确要求。
+已有网络为 YOLO、DETR 和 DEIMv2。没有用户明确要求时不要自行增加其他模型系列。

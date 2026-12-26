@@ -1,4 +1,4 @@
-export {};
+import type { YoloSnapshot } from "../lib/architecture/models/yolo";
 
 declare global {
   type ArchitectureViewportState = { zoom: number; panX: number; panY: number };
@@ -31,6 +31,9 @@ declare global {
         onPanEnd?: (moved: boolean) => void;
       }): ArchitectureViewportController;
     };
-    YoloArchitectureApp?: { mount(): void; unmount(): void };
+    YoloArchitectureApp?: {
+      mount(update: (data: YoloSnapshot, detailed: boolean) => void): void;
+      unmount(): void;
+    };
   }
 }

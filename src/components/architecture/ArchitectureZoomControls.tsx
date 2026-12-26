@@ -1,28 +1,52 @@
 "use client";
 
+import { ChevronDown, Minus, Plus, Scan } from "lucide-react";
+import styles from "./ArchitectureCanvas.module.css";
+
 type Props = { controller: ArchitectureViewportController | null; zoom: number };
-const presets = [0.6, 1, 1.6];
+const presets = [0.6, 0.8, 1, 1.2, 1.6, 2];
 
 export default function ArchitectureZoomControls({ controller, zoom }: Props) {
   return (
-    <div className="toolbar-actions architecture-controls">
-      <div className="zoom-tools">
-        <button className="icon-button" type="button" aria-label="缩小" disabled={!controller} onClick={() => controller?.zoomTo(zoom - 0.12)}>−</button>
-        <input
-          type="range" min="1" max="220" value={Math.round(zoom * 100)}
-          aria-label="缩放比例" disabled={!controller}
-          onChange={(event) => controller?.zoomTo(Number(event.target.value) / 100)}
-        />
-        <button className="icon-button" type="button" aria-label="放大" disabled={!controller} onClick={() => controller?.zoomTo(zoom + 0.12)}>+</button>
-        <div className="zoom-presets">
+    <div className={styles.zoom} role="group" aria-label="缩放画布">
+      <button
+        type="button"
+        aria-label="缩小"
+        disabled={!controller || zoom <= 0.12}
+        onClick={() => controller?.zoomTo(zoom - 0.12)}
+      >
+        <Minus size={17} />
+      </button>
+      <label className={styles.select}>
+        {Math.round(zoom * 100)}% <ChevronDown size={13} />
+        <select
+          aria-label="缩放比例"
+          disabled={!controller}
+          value=""
+          onChange={(event) => controller?.zoomTo(Number(event.target.value))}
+        >
+          <option value="" disabled>
+            {Math.round(zoom * 100)}%
+          </option>
           {presets.map((value) => (
-            <button key={value} className={`preset-button${Math.abs(zoom - value) < 0.01 ? " active" : ""}`} type="button" onClick={() => controller?.zoomTo(value, true)}>{Math.round(value * 100)}%</button>
+            <option key={value} value={value}>
+              {Math.round(value * 100)}%
+            </option>
           ))}
-          <button className="preset-button" type="button" onClick={() => controller?.fit()}>适屏</button>
-        </div>
-        <button className="icon-button" type="button" aria-label="重置缩放" onClick={() => controller?.reset(0.45)}>↺</button>
-      </div>
-      <span className="zoom-readout">{Math.round(zoom * 100)}%</span>
+        </select>
+      </label>
+      <button
+        type="button"
+        aria-label="放大"
+        disabled={!controller || zoom >= 2.2}
+        onClick={() => controller?.zoomTo(zoom + 0.12)}
+      >
+        <Plus size={17} />
+      </button>
+      <button type="button" aria-label="适屏" title="适屏 (F)" onClick={() => controller?.fit()}>
+        <Scan size={16} />
+        <span>适屏</span>
+      </button>
     </div>
   );
 }
